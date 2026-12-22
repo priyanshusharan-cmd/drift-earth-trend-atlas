@@ -62,6 +62,12 @@ function medianOf(arr, n) {
   return (lo + hi) / 2;
 }
 
+/** "39 of 45", or how a record can count for more years than it has. */
+export function effectiveYears({ nEff, n }) {
+  const k = Math.round(nEff);
+  return k > n ? `${k} from ${n} (years alternate)` : `${k} of ${n}`;
+}
+
 /**
  * Sen's slope + Mann–Kendall trend test for one series.
  *
