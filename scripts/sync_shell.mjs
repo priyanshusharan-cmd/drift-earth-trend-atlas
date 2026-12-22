@@ -21,7 +21,7 @@ export function shell(page, html) {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="${["index", "slides"].includes(page) ? "#053061" : "#eef3f5"}"${["index", "slides"].includes(page) ? "" : " data-auto"}>
+  <meta name="theme-color" content="#053061">
   <link rel="canonical" href="${url}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Drift">
@@ -58,7 +58,7 @@ ${NAV.map(([href, label]) => `      <a href="${href}"${href === `${page}.html` ?
   </header>
   `,
     footer: `
-  <footer class="foot">
+  <footer class="foot hot">
     <div class="foot-in">
       <div>
         <p class="foot-word" translate="no">DRIFT</p>

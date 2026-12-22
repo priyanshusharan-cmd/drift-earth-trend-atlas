@@ -3,10 +3,7 @@
   const root = document.documentElement, dark = matchMedia("(prefers-color-scheme: dark)");
   let saved = null;
   try { saved = localStorage.getItem("drift-theme"); } catch { /* storage unavailable */ }
-  const apply = () => {
-    root.dataset.theme = saved || (dark.matches ? "dark" : "light");
-    document.querySelector("meta[data-auto]")?.setAttribute("content", root.dataset.theme === "dark" ? "#04182d" : "#eef3f5");
-  };
+  const apply = () => { root.dataset.theme = saved || (dark.matches ? "dark" : "light"); };
   root.classList.add("js");
   apply();
   dark.addEventListener("change", () => { apply(); dispatchEvent(new Event("themechange")); });
