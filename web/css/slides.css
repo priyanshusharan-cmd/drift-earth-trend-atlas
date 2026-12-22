@@ -26,7 +26,7 @@ body { background: var(--s-ground); color: var(--s-ink); transition: background-
 .slide .s-text { transform: translateX(48px); } .slide .s-shot { transform: translateX(120px); }
 .deck[data-way="back"] .slide .s-text { transform: translateX(-48px); } .deck[data-way="back"] .slide .s-shot { transform: translateX(-120px); }
 .deck .slide.on :is(.s-text, .s-shot) { transform: none; transition: transform .7s var(--ease); }
-.s-nav { position: fixed; inset: auto 0 0; display: flex; align-items: center; gap: 10px; padding: 14px var(--gutter) calc(14px + env(safe-area-inset-bottom)); background: var(--s-ground); transition: background-color .7s var(--ease); }
+.s-nav { position: fixed; z-index: 2; inset: auto 0 0; display: flex; align-items: center; gap: 10px; padding: 14px var(--gutter) calc(14px + env(safe-area-inset-bottom)); background: var(--s-ground); transition: background-color .7s var(--ease); }
 .s-nav a { color: inherit; margin-right: auto; padding-block: 10px; }
 .s-count { font-variant-numeric: tabular-nums; margin-right: 8px; }
 .s-nav button { width: 52px; height: 48px; display: grid; place-items: center; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer; transition: background .16s, color .16s; }
@@ -34,5 +34,13 @@ body { background: var(--s-ground); color: var(--s-ink); transition: background-
 .s-nav button:disabled { opacity: .4; cursor: default; }
 .s-nav svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; }
 @media (max-width: 900px) { .slide { grid-template-columns: minmax(0, 1fr); align-content: start; } .s-open .s-shot { inset: auto 0 72px; height: 46%; } }
+/* A phone on its side keeps the two columns and tightens the type. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .slide { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-content: center; gap: 28px; padding: 18px var(--gutter) 82px; }
+  .s-text { gap: 10px; } .s-title { gap: 14px; } .s-title h1 { font-size: 4.25rem; }
+  .slide h2 { font-size: 1.35rem; } .s-lede { font-size: 1rem; } .s-text p { font-size: .875rem; line-height: 1.4; }
+  .pts li { padding-block: 6px; } .pts h3 { font-size: .9375rem; } .pts p { margin-top: 0; }
+  .s-open .s-shot { inset: 0 0 0 17%; height: 100%; }
+}
 /* Printing puts every slide on its own page. */
 @media print { @page { size: 1600px 900px; margin: 0; } .deck { display: block; } .slide { visibility: visible; opacity: 1; height: 900px; break-after: page; color: #04213f; } .slide .s-text, .slide .s-shot { transform: none !important; } .s-text p { color: #37536b; } .s-nav { display: none; } }

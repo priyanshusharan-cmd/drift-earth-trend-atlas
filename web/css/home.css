@@ -1,10 +1,11 @@
 /* The home page: a pinned stage with six scenes, then an ordinary document. */
 
-.story { position: relative; display: grid; margin-top: calc(-1 * var(--bar)); background: #053061; color: #f3f8fa; }
+.story { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin-top: calc(-1 * var(--bar)); background: #053061; color: #f3f8fa; }
 .stage { grid-area: 1 / 1; align-self: start; position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #053061; }
 #tiles { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
 .word { position: absolute; left: 0; right: 0; top: calc(var(--bar) + 1.5vh); text-align: center; font: min(23.2vw, 46vh)/.84 var(--melt); letter-spacing: -.02em; color: #d1e5f0; white-space: nowrap; font-variation-settings: "YEAR" 1979; will-change: opacity; user-select: none; }
-@media (min-width: 901px) and (max-height: 690px) { .word { font-size: min(23.2vw, 36vh); } .story .readout { min-width: 12.5rem; } }
+@media (min-width: 820px) and (max-width: 1439px) { .story .readout { min-width: 12.5rem; } }
+@media (min-width: 820px) and (max-width: 1099px) and (orientation: landscape) { .story .readout { display: none; } }
 .era { position: absolute; left: var(--gutter); top: calc(var(--bar) + 6vh); font: clamp(2rem, 5.2vw, 5.5rem)/.84 var(--melt); letter-spacing: -.01em; color: #d1e5f0; opacity: 0; }
 
 .scenes { grid-area: 1 / 1; position: relative; z-index: 2; pointer-events: none; }
@@ -166,6 +167,30 @@ td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   tbody th, td { display: block; padding: 2px 0; border: 0 !important; max-width: none; }
 }
 @media (max-height: 620px) and (min-width: 820px) { .copy { padding-bottom: 20px; } .say p { margin-top: 10px; } .scene h1, .scene h2 { font-size: 1.9rem; } .band { min-height: 0; padding-block: 16px; } }
+
+@media (max-width: 359px) {
+  .story .say p, .band div p { font-size: .9375rem; line-height: 1.4; }
+  .say .btn { padding-inline: 14px; }
+  .year b { font-size: 2.5rem; }
+}
+
+/* A phone on its side: words on the left, the picture on the right. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .story-on :is(.word, .era, .callouts, .chapters, .readout) { display: none; }
+  .copy, #scene-north .copy, #scene-place .copy { padding: calc(var(--bar) + 6px) var(--gutter) 14px; align-items: center; justify-content: flex-start; }
+  .story .say, .story .say.wide, #scene-place .say { width: 42vw; max-width: 42vw; }
+  .story .say.wide { display: block; width: 38vw; max-width: 38vw; }
+  .scene h1, .scene h2, #scene-north h2 { font-size: clamp(1.3rem, 3vw, 1.6rem); max-width: none; }
+  .story .say p { margin-top: 8px; font-size: .9rem; line-height: 1.4; max-width: none; }
+  .say .btns, #scene-place .find { margin-top: 14px; }
+  .say .btn { min-height: 44px; padding: 8px 14px; font-size: .9375rem; }
+  .decades, .say .scale { margin-top: 12px; }
+  #scene-stripes .copy { padding: 0; align-items: flex-end; }
+  .band { grid-template-columns: 1fr 1fr; gap: 24px; min-height: 0; padding-block: 14px 16px; }
+  .year b { font-size: 2.5rem; }
+  .year span { font-size: 1.15rem; }
+  .year small { font-size: .8125rem; }
+}
 
 /* No WebGL or no JavaScript: a still picture and plain sections. */
 .story-off .stage, html:not(.js) .stage { background: #053061 url(../assets/globe.jpg) 70% 60% / cover no-repeat; }

@@ -877,7 +877,7 @@ function turnGlobeTo([lon, lat]) {
 function startSpin() {
   if (calm.matches) return;
   let visible = true, last = performance.now();
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe($("map"));
+  new IntersectionObserver((entries) => { visible = entries.at(-1).isIntersecting; }).observe($("map"));
   const tick = (now) => {
     const dt = Math.min(64, now - last);
     last = now;

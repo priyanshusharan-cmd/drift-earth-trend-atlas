@@ -28,23 +28,61 @@ let y = scrollY, x = 0, hold = 0, time = 0, intro = 0, born = 0, spinSpeed = 1;
 let pointer = null, movedAt = -1e9, turned = 0, drag = null, look = null, lit = -1, over = null, playing = 0;
 
 // ------------------------------------------------------------------- layout
+const sideways = matchMedia("(max-height: 500px) and (orientation: landscape)"); // a phone on its side; same rule in home.css
+
+/** Where the words of a scene sit once it is on screen: [left, top, right, bottom]. */
+function wordsOf(scene) {
+  const left = scene.querySelector(".copy").getBoundingClientRect().left, range = document.createRange();
+  return [...scene.querySelectorAll(".say > *, .readout")].filter((el) => el.offsetHeight).map((el) => {
+    range.selectNodeContents(el);
+    // The second headline changes as it counts, so it reserves its full width.
+    const right = el.matches("h2") ? el.offsetLeft + el.offsetWidth : range.getBoundingClientRect().right - left;
+    return [el.offsetLeft, el.offsetTop, right, el.offsetTop + el.offsetHeight];
+  });
+}
+/** The largest planet, closest to its ideal spot, that touches none of the words. */
+function clearOf(words, [cx, cy, r], w) {
+  const free = (px, size) => px + size < w - 12 && words.every(([l, t, rt, b]) => Math.hypot(Math.max(l - px, 0, px - rt), Math.max(t - cy, 0, cy - b)) > size + 16);
+  for (let size = r; size > r * 0.5; size *= 0.97) {
+    for (let d = 0; d < w * 0.2; d += 6) for (const px of [cx + d, cx - d]) if (free(px, size)) return [px, cy, size];
+  }
+  return [cx, cy, r];
+}
+
+/** An upright phone: the planet fills the room between the header and the headline. */
+function above(words, top, w, y, r) {
+  const size = Math.min(r, (words[0][1] - top) / 2 - 10);
+  return [w * 0.5, Math.min(y, words[0][1] - 14 - size), size];
+}
+
 function layout() {
   const w = innerWidth, h = stage.clientHeight, view = $("scene-now").querySelector(".copy").offsetHeight, top = bar.offsetHeight;
-  const narrow = w < 820, H = view - top, dpr = Math.min(devicePixelRatio || 1, cap2);
+  const side = sideways.matches, narrow = w < 820 && !side, tall = h > w, H = view - top, dpr = Math.min(devicePixelRatio || 1, cap2);
   tops = scenes.map((el) => el.offsetTop + story.offsetTop);
   const band = $("scene-stripes").querySelector(".band").offsetHeight;
   // The map takes the room its own words and labels leave free.
   const room = view - top - 84 - 48 - 44 - $("scene-map").querySelector(".say").offsetHeight;
-  const mapScale = narrow ? Math.min(room, H * 0.44) / 2.64 : Math.min(w * 0.9 / 5.41, room / 2.64);
+  const rot = box?.rot ?? null;
+  const mapScale = side ? Math.min(w * 0.5 / 5.41, H * 0.86 / 2.64) : narrow ? Math.min(room, H * 0.44) / 2.64 : Math.min(w * 0.9 / 5.41, room / 2.64);
+  // The second headline counts through the decades: leave room for its longest wording.
+  const when = $("when"), shown = when.textContent, then = wordsOf(scenes[0]);
+  when.textContent = "the last ten years";
+  const now = wordsOf(scenes[1]);
+  when.textContent = shown;
   box = {
-    w, h, view, narrow, top, dpr, end: story.offsetTop + story.offsetHeight,
-    first: narrow ? [w * 0.5, top + H * 0.3, Math.min(w * 0.42, H * 0.27)] : [w * 0.585, top + H * 0.56, Math.min(H * 0.41, w * 0.25)],
-    second: narrow ? [w * 0.5, top + H * 0.32, Math.min(w * 0.46, H * 0.3)] : [w * 0.69, top + H * 0.49, Math.min(H * 0.46, w * 0.28)],
-    flat: narrow ? [w * 0.5, top + 84 + mapScale * 1.32, mapScale] : [w * 0.5, top + 84 + mapScale * 1.32, mapScale],
-    chart: narrow ? [w * 0.17, top + H * 0.05, w * 0.76, H * 0.46] : [w * 0.45, top + H * 0.07, w * 0.5, H * 0.82],
+    w, h, view, narrow, side, top, dpr, end: story.offsetTop + story.offsetHeight,
+    first: narrow ? above(then, top, w, top + H * 0.3, Math.min(w * 0.42, H * 0.27)) : clearOf(then, side ? [w * 0.74, top + H * 0.49, H * 0.46] : tall ? [w * 0.5, top + H * 0.43, Math.min(H * 0.29, w * 0.42)] : [w * 0.585, top + H * 0.56, Math.min(H * 0.41, w * 0.25)], w),
+    second: narrow ? above(now, top, w, top + H * 0.32, Math.min(w * 0.46, H * 0.3)) : clearOf(now, side ? [w * 0.74, top + H * 0.49, H * 0.46] : tall ? [w * 0.54, top + H * 0.43, Math.min(H * 0.31, w * 0.43)] : [w * 0.69, top + H * 0.49, Math.min(H * 0.46, w * 0.28)], w),
+    flat: side ? [w * 0.72, top + H * 0.48, mapScale] : [w * 0.5, top + 84 + mapScale * 1.32, mapScale],
+    chart: side ? [w * 0.53, top + H * 0.09, w * 0.42, H * 0.7] : narrow ? [w * 0.17, top + H * 0.05, w * 0.76, H * 0.46] : [w * 0.45, top + H * 0.07, w * 0.5, H * 0.82],
     stripes: [0, top, w, view - top - band + 1],
-    last: narrow ? [w * 0.5, view * 1.02, w * 0.78] : [w * 0.66, view * 1.12, Math.min(view * 0.9, w * 0.56)],
+    last: side ? [w * 0.77, view * 1.12, Math.min(view * 0.9, w * 0.42)] : narrow ? [w * 0.5, view * 1.02, w * 0.78] : [w * 0.66, view * 1.12, Math.min(view * 0.9, w * 0.56)],
   };
+  // The big word takes the height the headline leaves free.
+  word.style.fontSize = narrow || side || tall ? "" : `${Math.min(w * 0.232, h * 0.46, (then[0][1] - word.offsetTop - 14) / 0.84)}px`;
+  // Everything that reads the globe between frames needs these before the next one is drawn.
+  box.globe = lerp(box.first, box.second, smooth(0, 1, clamp(x)));
+  box.rot = rot;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   drawAxes();
   painted = "";
@@ -53,7 +91,7 @@ function layout() {
 function drawAxes() {
   const [cx, cy, cw, ch] = box.chart, base = cy + ch, X = (v) => cx + ((v + 0.3) / 1.6) * cw;
   const tick = (left, topPx, text, cls = "") => `<span class="${cls}" style="left:${left}px;top:${topPx}px">${text}</span>`;
-  $("axes").innerHTML = (box.narrow ? tick(cx + cw / 2, base + 40, "°C per decade") : "") + [0, 0.4, 0.8, 1.2].map((v) => `<i style="left:${X(v)}px;top:${cy}px;height:${ch}px;opacity:${v ? 0.18 : 0.8}"></i>${tick(X(v), base + 18, v ? (v === 1.2 && !box.narrow ? "+1.2 °C per decade" : `+${v}`) : "0")}`).join("")
+  $("axes").innerHTML = (box.narrow || box.side ? tick(cx + cw / 2, base + 40, "°C per decade") : "") + [0, 0.4, 0.8, 1.2].map((v) => `<i style="left:${X(v)}px;top:${cy}px;height:${ch}px;opacity:${v ? 0.18 : 0.8}"></i>${tick(X(v), base + 18, v ? (v === 1.2 && !box.narrow && !box.side ? "+1.2 °C per decade" : `+${v}`) : "0")}`).join("")
     + [[D.facts.global, 0, 180, "Planet"], [D.facts.arctic, 0, 24, "Arctic"]].map(([v, a, b, name]) => `<i class="mean" style="left:${X(v)}px;top:${cy + (a / 180) * ch - 6}px;height:${((b - a) / 180) * ch + 6}px"></i><span class="mean" style="left:${X(v)}px;top:${cy - 18}px">${name} ${signed(v)}</span>`).join("")
     + [60, 30, 0, -30, -60].map((l) => tick(cx - 8, cy + ((90 - l) / 180) * ch, l ? `${Math.abs(l)}°${l > 0 ? "N" : "S"}` : "Equator", "lat")).join("");
 }
@@ -69,6 +107,13 @@ function clock(at) {
     return [i + clamp((at - (next - view)) / view), 1];
   }
   return [0, 0];
+}
+
+/** The scroll position for a scene number and pause: the reverse of clock(). */
+function scrollFor(at, paused) {
+  const i = Math.floor(at), next = tops[i + 1] ?? Infinity;
+  if (at > i) return next - box.view + (at - i) * box.view;
+  return tops[i] + paused * Math.max(1, Math.min(next, box.end) - box.view - tops[i]);
 }
 
 let shownScene = -1, shownDecade = -1, tone = "";
@@ -299,8 +344,16 @@ function bind() {
   });
 
   let width = innerWidth;
-  addEventListener("resize", () => { if (innerWidth !== width || !box.narrow) { width = innerWidth; layout(); placeCallouts(); } });
-  new IntersectionObserver(([e]) => { onStage = e.isIntersecting; if (!onStage) { tone = ""; y = scrollY; [x, hold] = clock(y); setCopy(); } }).observe(stage);
+  addEventListener("resize", () => {
+    if (innerWidth === width && (box.narrow || box.side)) return; // a phone's address bar sliding away
+    width = innerWidth;
+    const place = onStage ? [x, hold] : null;
+    layout();
+    placeCallouts();
+    if (place) { scrollTo({ top: scrollFor(...place), behavior: "instant" }); y = scrollY; } // keep the reader's place
+  });
+  // Reports can arrive in batches. Only the newest one is true now.
+  new IntersectionObserver((entries) => { onStage = entries.at(-1).isIntersecting; if (!onStage) { tone = ""; y = scrollY; [x, hold] = clock(y); setCopy(); } }).observe(stage);
 }
 
 // -------------------------------------------------------------------- boot
@@ -350,6 +403,6 @@ boot().catch((error) => {
 // For tests: jump to a scene without waiting for the scroll to settle.
 globalThis.driftStory = {
   get state() { return { x, hold, intro, ready: !!tiles, dpr: box.dpr, era: shownDecade }; },
-  tops: () => tops, view: () => box.view,
+  tops: () => tops, view: () => box.view, box: () => box,
   cost() { const t = performance.now(); painted = ""; frame(); gl.finish(); return performance.now() - t; },
 };
