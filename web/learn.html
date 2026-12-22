@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#eef3f5" data-auto>
+  <meta name="theme-color" content="#053061">
   <link rel="canonical" href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/learn.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Drift">
@@ -32,6 +32,7 @@
   <!-- /shell:head -->
   <link rel="stylesheet" href="css/pages.css">
   <script type="module" src="js/site.js"></script>
+  <script type="module" src="js/openings.js"></script>
   <script type="module" src="js/guide.js"></script>
 </head>
 <body>
@@ -55,16 +56,25 @@
   <!-- /shell:header -->
 
   <main id="main">
-    <section class="page-head wrap">
+    <section class="opening cold">
+      <div class="opening-head wrap">
       <h1>Twelve ideas behind every trend</h1>
       <div>
-        <p class="lede">Each term Drift uses, in one plain sentence and one figure drawn from real records. Three of the figures are there to play with.</p>
-        <div class="btns"><a class="btn" href="atlas.html">Open the atlas</a><a class="btn quiet" href="atlas.html?tour">Take the guided tour</a></div>
+        <p class="lede">Each term Drift uses, in one plain sentence and one figure drawn from real records. Three of the figures are interactive.</p>
+        <div class="btns"><a class="btn" href="atlas.html">Open the atlas</a><a class="btn quiet" href="atlas.html?tour">Take the tour</a></div>
       </div>
+      </div>
+      <figure class="opening-figure">
+        <figcaption class="order-say wrap">
+          <p id="order-read" aria-live="polite">Reading the global record…</p>
+          <button type="button" class="btn quiet small" id="order-btn" disabled>Shuffle the years</button>
+        </figcaption>
+        <div class="order" id="order" role="img" aria-label="Global temperature for each year since 1900, as bars, with a line through them"></div>
+      </figure>
     </section>
 
     <section class="block wrap" aria-labelledby="gd-q">
-      <h2 id="gd-q">Four questions, in order</h2>
+      <h2 id="gd-q">Read the atlas in four steps</h2>
       <ol class="gd-steps">
         <li><h3>What is changing?</h3><p>Pick a variable and a season. The answer gives the global trend and how much of the surface changed.</p></li>
         <li><h3>Where?</h3><p>Read the map. Strong colours are robust trends. Faded tiles could be noise.</p></li>
@@ -204,7 +214,7 @@
   </main>
 
   <!-- shell:footer -->
-  <footer class="foot">
+  <footer class="foot hot">
     <div class="foot-in">
       <div>
         <p class="foot-word" translate="no">DRIFT</p>

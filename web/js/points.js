@@ -2,6 +2,8 @@
 // number on the page is computed here from the monthly values.
 import { trend, pettitt, fdrThreshold, effectiveYears } from "./stats.js";
 import { calm } from "./site.js";
+import { enhanceSelect } from "./picker.js";
+import { onBlue } from "./palette.js";
 
 const d3 = globalThis.d3, topojson = globalThis.topojson;
 const $ = (id) => document.getElementById(id);
@@ -57,22 +59,52 @@ const color = (r, max) => {
 };
 const verdict = (r) => !r.t ? "Too few years" : !r.robust ? "No robust trend" : per10(r) > 0 ? "Robust rise" : "Robust fall";
 
+/** The opening figure: a tile for every year at every place, coloured against that place's own average. */
+function renderYears(fresh) {
+  const host = $("pl-years"), wet = st.par === "PRECTOTCORR" || st.par === "RH2M";
+  if (!host.children.length) host.append(...results.map((r, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button"><span class="yr-name">${r.p.name}</span><span class="yr-cells" style="--i:${i}">${"<i></i>".repeat(r.all.years.length)}</span></button>`;
+    li.firstChild.addEventListener("click", () => { st.sel = r.p.id; renderAll(false); });
+    return li;
+  }));
+  host.style.setProperty("--n", D.end - D.start + 1);
+  results.forEach((r, i) => {
+    const button = host.children[i].firstChild, mean = d3.mean(r.all.vals.filter((v) => v === v)), step = d3.deviation(r.all.vals.filter((v) => v === v)) / 2;
+    button.setAttribute("aria-pressed", r.p.id === st.sel);
+    if (!fresh) return;
+    [...button.lastChild.children].forEach((cell, k) => {
+      const v = r.all.vals[k];
+      cell.style.background = v === v ? onBlue(wet ? "precipitation" : "temperature", v - mean, step) : "";
+      cell.classList.toggle("out", r.all.years[k] < st.start || r.all.years[k] > st.end);
+    });
+  });
+  host.classList.add("ready");
+  const idle = `${D.start} to ${D.end}, each place against its own average: ${wet ? "green is wetter, brown is drier" : st.par === "WS2M" ? "red is windier, blue is calmer" : "red is warmer, blue is cooler"}.`, read = $("pl-years-read");
+  read.textContent = idle;
+  host.onpointermove = (e) => {
+    const cells = e.target.closest("button")?.lastChild;
+    if (!cells) return;
+    const box = cells.getBoundingClientRect(), k = Math.floor(((e.clientX - box.left) / box.width) * cells.children.length), r = results[[...host.children].indexOf(cells.closest("li"))], v = r.all.vals[k];
+    if (k < 0 || v === undefined) { read.textContent = idle; return; }
+    const off = v - d3.mean(r.all.vals.filter((q) => q === q));
+    read.textContent = v === v ? `${r.p.name}, ${r.all.years[k]}: ${v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} ${r.unit}, ${Math.abs(off).toFixed(2)} ${off < 0 ? "below" : "above"} average.` : `${r.p.name}, ${r.all.years[k]}: not every month has data.`;
+  };
+  host.onpointerleave = () => { read.textContent = idle; };
+}
+
 function spark(svgEl, r, max) {
-  const w = 240, h = 64, svg = d3.select(svgEl).attr("viewBox", `0 0 ${w} ${h}`);
+  const w = 240, h = 64, svg = d3.select(svgEl).attr("viewBox", `0 0 ${w} ${h}`).attr("preserveAspectRatio", "none");
   svg.selectAll("*").remove();
   const pts = r.ys.map((y, i) => [y, r.vs[i]]).filter((d) => d[1] === d[1]);
   if (pts.length < 2) return;
-  const x = d3.scaleLinear().domain(d3.extent(pts, (d) => d[0])).range([4, w - 4]);
+  const x = d3.scaleLinear().domain(d3.extent(pts, (d) => d[0])).range([1, w - 1]);
   const y = d3.scaleLinear().domain(d3.extent(pts, (d) => d[1])).nice().range([h - 6, 6]);
-  const path = svg.append("path").attr("class", "pl-spark").attr("d", d3.line().x((d) => x(d[0])).y((d) => y(d[1]))(pts));
+  svg.append("path").attr("class", "pl-spark").attr("d", d3.line().x((d) => x(d[0])).y((d) => y(d[1]))(pts));
   if (r.t) {
     const xm = (st.start + st.end) / 2, f = (yr) => r.t.intercept + r.t.slope * yr;
     svg.append("line").attr("class", "pl-fit").attr("stroke", color(r, max) === "var(--nodata)" ? "var(--ink-3)" : color(r, max))
       .attr("x1", x(st.start)).attr("x2", x(st.end)).attr("y1", y(f(st.start))).attr("y2", y(f(st.end)));
-  }
-  if (!calm.matches) {
-    const L = path.node().getTotalLength();
-    path.attr("stroke-dasharray", L).attr("stroke-dashoffset", L).transition().duration(1200).ease(d3.easeCubicOut).attr("stroke-dashoffset", 0);
   }
 }
 
@@ -176,12 +208,12 @@ function renderDetail() {
   const rows = t ? [
     ["Trend per decade, 95% range", `${fmt(t.lower * 10)} to ${fmt(t.upper * 10)} ${r.unit}`],
     [`Change over ${st.end - st.start} years`, `${fmt(t.slope * (st.end - st.start))} ${r.unit}`],
-    ["Mean over the window", `${r.mean.toFixed(2)} ${r.unit}`],
-    ["Mann–Kendall τ", t.tau.toFixed(2)],
+    ["Mann–Kendall τ", fmt(t.tau).replace("+", "")],
     ["p-value, persistence-corrected", t.p < 0.001 ? "< 0.001" : t.p.toFixed(3)],
+    ["Effective number of years", effectiveYears(t)],
     ["Robust after FDR (8 places, q = 0.10)", r.robust ? "Yes" : "No"],
     ["Largest shift (Pettitt)", r.c ? `after ${r.c.lastBefore}, ${fmt(r.c.after - r.c.before)} ${r.unit}${r.c.p < 0.05 ? "" : " (not significant)"}` : "–"],
-    ["Effective number of years", effectiveYears(t)],
+    ["Mean over the window", `${r.mean < 0 ? "−" : ""}${Math.abs(r.mean).toFixed(2)} ${r.unit}`],
   ] : [];
   $("pl-d-stats").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   const ds = ATLAS[st.par];
@@ -217,7 +249,7 @@ function renderAll(cards = true) {
   if (cards) renderCards(); else document.querySelectorAll(".pl-card").forEach((li, i) => {
     const on = results[i].p.id === st.sel; li.classList.toggle("on", on); li.querySelector("button").setAttribute("aria-pressed", on);
   });
-  renderSummary(); renderMap(); renderRank(); renderDetail();
+  renderYears(cards); renderSummary(); renderMap(); renderRank(); renderDetail();
   history.replaceState(null, "", `#v=${st.par}&s=${st.season}&y=${st.start}-${st.end}&p=${st.sel}`);
 }
 
@@ -248,6 +280,8 @@ async function boot() {
   seg($("pl-var"), Object.entries(D.params).map(([k, v]) => [k, v.name.replace(/ \(.*\)| at 2 m/g, "")]), st.par, (k) => { st.par = k; renderAll(); });
   seg($("pl-season"), Object.entries(SEASONS).map(([k, v]) => [k, v[0]]), st.season, (k) => { st.season = k; renderAll(); });
   years();
+  enhanceSelect($("pl-start"), { columns: 6, label: "First year" });
+  enhanceSelect($("pl-end"), { columns: 6, label: "Last year" });
   $("pl-start").addEventListener("change", (e) => { st.start = +e.target.value; years(); renderAll(); });
   $("pl-end").addEventListener("change", (e) => { st.end = +e.target.value; years(); renderAll(); });
   $("pl-download").addEventListener("click", download);
