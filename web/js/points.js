@@ -208,7 +208,8 @@ function download() {
     `# Values are day-weighted means of NASA POWER monthly values; a period needs every month. Trend: Sen's slope, Mann–Kendall with Hamed–Rao correction.`,
     "year,value", ...r.all.years.map((y, i) => `${y},${r.all.vals[i] === r.all.vals[i] ? r.all.vals[i].toFixed(3) : ""}`)];
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" })), download: `drift-power-${r.p.id}-${st.par}-${st.season}.csv` });
-  a.click(); URL.revokeObjectURL(a.href);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function renderAll(cards = true) {
