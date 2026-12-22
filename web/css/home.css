@@ -4,7 +4,7 @@
 .stage { grid-area: 1 / 1; align-self: start; position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #053061; }
 #tiles { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
 .word { position: absolute; left: 0; right: 0; top: calc(var(--bar) + 1.5vh); text-align: center; font: min(23.2vw, 46vh)/.84 var(--melt); letter-spacing: -.02em; color: #d1e5f0; white-space: nowrap; font-variation-settings: "YEAR" 1979; will-change: opacity; user-select: none; }
-@media (min-width: 820px) and (max-width: 1439px) { .story .readout { min-width: 12.5rem; } }
+@media (min-width: 820px) and (max-width: 1439px) { .story .readout { width: 14rem; } .story .readout > p:first-child { font-size: 1.0625rem; } }
 @media (min-width: 820px) and (max-width: 1099px) and (orientation: landscape) { .story .readout { display: none; } }
 .era { position: absolute; left: var(--gutter); top: calc(var(--bar) + 6vh); font: clamp(2rem, 5.2vw, 5.5rem)/.84 var(--melt); letter-spacing: -.01em; color: #d1e5f0; opacity: 0; }
 
@@ -38,8 +38,9 @@
 .scene h2 { font-size: clamp(1.75rem, .9rem + 2.35vw, 3.1rem); max-width: 14ch; }
 #scene-now h2 { max-width: 15ch; }
 #share { display: inline-block; min-width: 2.7ch; font-variant-numeric: tabular-nums; }
-.readout { min-width: 15rem; padding-bottom: 4px; font-variant-numeric: tabular-nums; }
-.readout > p:first-child { font: var(--t-3)/1.2 var(--display); letter-spacing: -.015em; min-height: 2.4em; max-width: 17ch; display: flex; align-items: flex-end; }
+/* A fixed width: place names change length, and the words beside them must not move. */
+.readout { flex: none; width: 17rem; padding-bottom: 4px; font-variant-numeric: tabular-nums; }
+.readout > p:first-child { font: var(--t-3)/1.2 var(--display); letter-spacing: -.015em; height: 2.4em; display: flex; align-items: flex-end; }
 .readout dl { margin: 12px 0 0; }
 .readout dl div { display: flex; justify-content: space-between; gap: 24px; padding: 9px 0; border-top: 1px solid rgba(209, 229, 240, .45); }
 .readout dd { margin: 0; font-weight: 600; }
@@ -145,7 +146,7 @@ td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .copy { padding: calc(var(--bar) + 16px) var(--gutter) 28px; }
   .word { top: calc(var(--bar) + 6px); }
   .chapters { display: none; }
-  .readout { position: absolute; left: var(--gutter); right: var(--gutter); top: calc(var(--bar) + 57svh - 44px); min-width: 0; padding: 0; display: none; }
+  .readout { position: absolute; left: var(--gutter); right: var(--gutter); top: calc(var(--bar) + 57svh - 44px); width: auto; padding: 0; display: none; }
   .say { max-width: none; }
   .say p { margin-top: 12px; }
   .say .btns { margin-top: 20px; }

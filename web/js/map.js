@@ -160,6 +160,19 @@ function createGL(canvas) {
   };
 }
 
+/** The lines of a shape as points on a unit sphere, ready to be turned quickly. */
+function onSphere(shape) {
+  const lines = [], rad = Math.PI / 180;
+  let line, ring = false;
+  d3.geoStream(shape, {
+    sphere() {}, polygonStart() { ring = true; }, polygonEnd() { ring = false; },
+    lineStart() { line = []; },
+    point(l, p) { const c = Math.cos(p * rad); line.push(c * Math.cos(l * rad), c * Math.sin(l * rad), Math.sin(p * rad)); },
+    lineEnd() { if (ring) line.push(line[0], line[1], line[2]); lines.push(Float32Array.from(line)); },
+  });
+  return lines;
+}
+
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -185,7 +198,9 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
     colors: null, rgb: null, mix: 1, fade: null,
     theme: {},
     handlers: {},
+    flatLines: null, // the lines of the flat map, kept until its size changes
   };
+  const globeLines = { graticule: onSphere(graticule), land: [] };
 
   function fits() {
     const { width: w, height: h } = state;
@@ -211,9 +226,10 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
       };
       // d3 places raw(0, 0) at the translate point, so translate to it to keep raw pixels as they are.
       const origin = morphPoint(0, 0, t, state.globeFit, state.flatFit);
-      state.projection = d3.geoProjection(raw).rotate(state.rotation).scale(1).translate(origin).precision(0.5);
+      state.projection = d3.geoProjection(raw).rotate(state.rotation).scale(1).translate(origin).precision(0); // coast points are close enough to join directly
     }
     state.path = d3.geoPath(state.projection, ctx);
+    state.flatLines = null;
   }
 
   function resize() {
@@ -299,14 +315,16 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
     gl.bindBuffer(gl.ARRAY_BUFFER, glr.colB);
     gl.bufferData(gl.ARRAY_BUFFER, next, gl.DYNAMIC_DRAW);
     state.rgb = next;
-    if (animate) tickFade(); else draw();
+    draw();
+    if (animate) requestAnimationFrame(tickFade);
   }
 
   function tickFade() {
     if (!state.fade) return;
     const k = Math.min(1, (performance.now() - state.fade.start) / state.fade.duration);
     state.mix = d3.easeCubicInOut(k);
-    draw();
+    // Only the colours change, so the lines on top can stay as they are.
+    if (k > 0 && k < 1) drawCellsGL(state.mode === "flat" ? 1 : state.morph); else draw();
     if (k < 1) requestAnimationFrame(tickFade);
     else state.fade = null;
   }
@@ -367,6 +385,29 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
     }
   }
 
+  /** Add lines on the near side of the globe to the current path, stopping at its edge. */
+  function traceGlobe(lines) {
+    const [cx, cy, r] = state.globeFit, rad = Math.PI / 180;
+    const cl = Math.cos(state.rotation[0] * rad), sl = Math.sin(state.rotation[0] * rad), cp = Math.cos(state.rotation[1] * rad), sp = Math.sin(state.rotation[1] * rad);
+    for (const line of lines) {
+      let px = 0, py = 0, pd = 0;
+      for (let i = 0; i < line.length; i += 3) {
+        const a = line[i] * cl - line[i + 1] * sl, x = line[i + 1] * cl + line[i] * sl, y = line[i + 2] * cp + a * sp, depth = a * cp - line[i + 2] * sp;
+        const crosses = i > 0 && depth >= 0 !== pd >= 0;
+        let ex = 0, ey = 0;
+        if (crosses) {
+          const k = pd / (pd - depth), n = Math.hypot(px + (x - px) * k, py + (y - py) * k) || 1;
+          ex = cx + (r * (px + (x - px) * k)) / n; ey = cy - (r * (py + (y - py) * k)) / n;
+        }
+        if (depth >= 0) {
+          if (crosses) ctx.moveTo(ex, ey);
+          if (i === 0) ctx.moveTo(cx + r * x, cy - r * y); else ctx.lineTo(cx + r * x, cy - r * y);
+        } else if (crosses) ctx.lineTo(ex, ey);
+        px = x; py = y; pd = depth;
+      }
+    }
+  }
+
   function draw() {
     if (!state.path) return;
     const t = state.mode === "flat" ? 1 : state.morph;
@@ -377,17 +418,21 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
     ctx.clearRect(0, 0, state.width, state.height);
 
     // Mid-unfold the graticule's long parallels cut across the seam; leave it out.
-    if (t <= 0 || t >= 1) {
-      ctx.beginPath(); state.path(graticule);
-      ctx.strokeStyle = th.graticule; ctx.lineWidth = 0.5; ctx.stroke();
-    }
-    if (state.borders && t >= 1) {
-      ctx.beginPath(); state.path(state.borders);
-      ctx.strokeStyle = th.border; ctx.lineWidth = 0.4; ctx.stroke();
-    }
-    if (state.land) {
-      ctx.beginPath(); state.path(state.land);
-      ctx.strokeStyle = th.coast; ctx.lineWidth = 0.9; ctx.stroke();
+    const stroke = (color, width, path) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      if (path) ctx.stroke(path); else ctx.stroke();
+    };
+    if (t >= 1) {
+      const lines = state.flatLines ??= Object.fromEntries([["graticule", graticule], ["borders", state.borders], ["land", state.land], ["edge", sphere]]
+        .map(([name, shape]) => [name, new Path2D((shape && d3.geoPath(state.projection)(shape)) || "")]));
+      stroke(th.graticule, 0.5, lines.graticule);
+      stroke(th.border, 0.4, lines.borders);
+      stroke(th.coast, 0.9, lines.land);
+    } else if (t <= 0) {
+      ctx.beginPath(); traceGlobe(globeLines.graticule); stroke(th.graticule, 0.5);
+      ctx.beginPath(); traceGlobe(globeLines.land); stroke(th.coast, 0.9);
+    } else if (state.land) {
+      ctx.beginPath(); state.path(state.land); stroke(th.coast, 0.9);
     }
     if (t < 0.25) {
       // A soft limb so the sphere reads as a solid body; it fades as it opens.
@@ -400,10 +445,8 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.fillStyle = shade; ctx.fill();
       ctx.globalAlpha = 1;
     }
-    if (t <= 0 || t >= 1) {
-      ctx.beginPath(); state.path(sphere);
-      ctx.strokeStyle = th.outline; ctx.lineWidth = 1; ctx.stroke();
-    }
+    if (t >= 1) stroke(th.outline, 1, state.flatLines.edge);
+    else if (t <= 0) { ctx.beginPath(); ctx.arc(...state.globeFit, 0, 2 * Math.PI); stroke(th.outline, 1); }
 
     const outline = (geom, color, width, dash) => {
       ctx.beginPath(); state.path(geom);
@@ -499,8 +542,11 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
   function setRotation(rotation) {
     state.rotation = rotation;
     state.projection?.rotate(rotation);
-    draw();
+    redraw();
   }
+  // However many times the pointer reports, draw once per frame.
+  let queued = 0;
+  const redraw = () => { queued ||= requestAnimationFrame(() => { queued = 0; draw(); }); };
 
   // After a flick the globe keeps turning and slows down.
   let inertia = null;
@@ -563,7 +609,7 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
       state.theme = theme;
       if (state.colors && glr) setColors(state.colors); else draw();
     },
-    setBasemap(land, borders) { state.land = land; state.borders = borders; draw(); },
+    setBasemap(land, borders) { state.land = land; state.borders = borders; state.flatLines = null; globeLines.land = onSphere(land); draw(); },
     setSelection(geom) { state.selection = geom; draw(); },
     setHover(geom) { if (geom !== state.hover) { state.hover = geom; draw(); } },
     rotate(rotation) { if (state.mode === "globe") setRotation(rotation); },
