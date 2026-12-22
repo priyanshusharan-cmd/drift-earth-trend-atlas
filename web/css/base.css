@@ -57,7 +57,8 @@
 .cold, .hot { background: var(--ground); color: var(--ink); }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding: calc(var(--bar) + 20px) 0 20px; -webkit-text-size-adjust: 100%; }
+html { scroll-padding: calc(var(--bar) + 20px) 0 20px; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) { html.settled { scroll-behavior: smooth; } } /* set after loading, so a link from another page opens at its place */
 body {
   margin: 0; background: var(--ground); color: var(--ink);
   font: 400 var(--t-2)/1.5 var(--text); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
@@ -86,6 +87,7 @@ img, svg, video, canvas { max-width: 100%; }
 
 /* The opening of a page: a headline, a short introduction, then one figure made from the data. */
 .opening { position: relative; z-index: 5; view-transition-name: opening; margin-bottom: clamp(40px, 5vw, 72px); }
+.opening::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ground); view-transition-name: blue; }
 .opening-head { padding-block: clamp(28px, 4.6vw, 72px) clamp(22px, 2.8vw, 40px); display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 18px clamp(24px, 5vw, 80px); align-items: start; }
 .opening-head h1 { max-width: 15ch; }
 .opening-head .lede { padding-top: .3em; }
@@ -195,15 +197,25 @@ img, svg, video, canvas { max-width: 100%; }
 .js .rise.in { opacity: 1; transform: none; transition: opacity .7s var(--ease), transform .7s var(--ease); transition-delay: calc(var(--i, 0) * 70ms); }
 
 /* Page changes. The opt-in rule sits in each page's <head>: from this file it can arrive too late. */
-::view-transition-old(root) { animation: .18s ease-out both leave; }
-::view-transition-new(root) { animation: .42s var(--ease) both arrive; }
-::view-transition-group(opening) { animation: .5s var(--ease) both; }
-::view-transition-old(opening), ::view-transition-new(opening) { height: 100%; object-fit: cover; object-position: 0 0; }
+/* The old words are gone before the new ones appear, so two headlines never overlap. The blue stays. */
+::view-transition { background: var(--ground); }
+::view-transition-old(root) { animation: .12s ease-out .06s both leave; }
+::view-transition-new(root) { animation: .34s var(--ease) .18s both arrive; }
+::view-transition-group(blue), ::view-transition-group(opening) { animation-duration: .42s; animation-timing-function: var(--ease); }
+::view-transition-group(opening) { z-index: 1; }
+::view-transition-group(bar) { z-index: 2; }
+::view-transition-old(blue), ::view-transition-new(blue) { height: 100%; object-fit: fill; animation-duration: .1s; }
+::view-transition-old(opening), ::view-transition-new(opening) { height: 100%; object-fit: cover; object-position: 0 0; overflow: clip; }
+::view-transition-old(opening), ::view-transition-old(map) { animation: .12s ease-out both leave; }
+::view-transition-new(opening), ::view-transition-new(map) { animation: .28s ease-out .14s both appear; }
+::view-transition-old(bar), ::view-transition-new(bar) { mix-blend-mode: normal; }
+::view-transition-old(bar) { animation: .12s ease-out both leave; }
+::view-transition-new(bar) { animation: none; }
+@keyframes appear { from { opacity: 0; } }
 @keyframes leave { to { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
   .js .rise { opacity: 1; transform: none; }
 }

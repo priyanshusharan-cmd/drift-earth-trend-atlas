@@ -40,8 +40,8 @@ async function order(host) {
   const set = (on) => { mixed = on; show(on ? shuffled() : inOrder); };
   button.addEventListener("click", () => set(!mixed));
 
-  // The years arrive out of order, then find their places.
-  if (!calm.matches) { shuffled().forEach((slot, i) => bars[i].style.setProperty("--x", slot)); void host.offsetWidth; }
+  // The years arrive out of order with a flat line, then find their places and tilt it.
+  if (!calm.matches) { show(shuffled()); void host.offsetWidth; }
   host.classList.add("ready");
   set(false);
   button.disabled = false;

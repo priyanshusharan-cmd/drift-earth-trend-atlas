@@ -53,7 +53,7 @@ The classes `.cold` and `.hot` in `base.css` carry these colours. Any control pl
 - **Hold, then move.** Each scene holds still while its words are read. Tiles travel only between scenes, while one text leaves and the next arrives.
 - **One wave.** Tiles start at slightly different moments, ordered by longitude, latitude or year, so a change crosses the screen in the direction the sentence points.
 - **One curve.** Interface motion uses `cubic-bezier(.22, 1, .36, 1)` at 160 ms for feedback, 320 ms for state changes and 700 ms for arrivals.
-- **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The blue opening stays in place from one page to the next and changes its height. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
+- **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The blue opening stays in place from one page to the next and changes its height. The old words fade out before the new ones fade in, so two headlines are never on screen together. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
 - **Figures play once.** Charts and the field guide drawings animate the first time they are seen, then stay still unless someone changes them.
 - **Words hold still.** Text that changes, such as a place name or a year, sits in a box with a fixed size, so nothing beside it moves.
 - **Smooth first.** Motion runs at the refresh rate of the screen, up to 120 frames a second. When a computer falls behind, the picture gets a little softer instead of slower, and sharpens again once there is room.
