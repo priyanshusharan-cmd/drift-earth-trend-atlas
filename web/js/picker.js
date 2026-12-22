@@ -134,10 +134,17 @@ export function enhanceSelect(select, { columns = 1, label = "" } = {}) {
 }
 
 /** A row of toggle buttons mirroring a short <select> (variable, season). */
-export function enhanceSegmented(select, { label = "" } = {}) {
+export function enhanceSegmented(select, { label = "", native = null } = {}) {
   const host = select.closest(".seg-host");
-  select.tabIndex = -1;
-  select.setAttribute("aria-hidden", "true");
+  // Where the row does not fit, the browser's own menu takes over.
+  const narrow = native ? matchMedia(native) : { matches: false, addEventListener() {} };
+  const swap = () => {
+    host.classList.toggle("native", narrow.matches);
+    select.tabIndex = narrow.matches ? 0 : -1;
+    if (narrow.matches) select.removeAttribute("aria-hidden"); else select.setAttribute("aria-hidden", "true");
+  };
+  narrow.addEventListener("change", swap);
+  swap();
   const group = document.createElement("div");
   group.className = "seg";
   group.setAttribute("role", "radiogroup");

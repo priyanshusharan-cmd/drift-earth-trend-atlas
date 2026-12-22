@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Atlas: explore Earth’s climate trends | Drift</title>
+  <meta name="description" content="Map temperature and rainfall trends since 1900. Pick a variable, a season and any run of years, then read the trend, its uncertainty and the full record of any place.">
+  <!-- shell:head -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#eef3f5" data-auto>
+  <link rel="canonical" href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/atlas.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Drift">
+  <meta property="og:title" content="Atlas: explore Earth’s climate trends | Drift">
+  <meta property="og:description" content="Map temperature and rainfall trends since 1900. Pick a variable, a season and any run of years, then read the trend, its uncertainty and the full record of any place.">
+  <meta property="og:url" content="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/atlas.html">
+  <meta property="og:image" content="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A globe of NASA temperature tiles, half in the 1900s and half today, behind the word Drift.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="fonts/special-gothic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/special-gothic-expanded.woff2" as="font" type="font/woff2" crossorigin>
+  <style>@view-transition { navigation: auto; } @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }</style>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <!-- /shell:head -->
+  <link rel="stylesheet" href="css/atlas.css">
+  <link rel="preload" href="data/world-110m.json" as="fetch" crossorigin>
+  <script src="vendor/d3.min.js" defer></script>
+  <script src="vendor/topojson.min.js" defer></script>
+  <script type="module" src="js/site.js"></script>
+  <script type="module" src="js/atlas.js"></script>
+  <script type="module" src="js/tour.js"></script>
+</head>
+<body class="tool">
+  <!-- shell:header -->
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="bar">
+    <a class="brand" href="index.html" translate="no">DRIFT</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="menu" id="menu" aria-label="Main">
+      <a href="atlas.html" aria-current="page">Atlas</a>
+      <a href="index.html#cases">Case files</a>
+      <a href="points.html">Point lab</a>
+      <a href="learn.html">Field guide</a>
+      <a href="about.html">About</a>
+    </nav>
+    <button class="icon-btn theme-toggle" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="half" d="M12 4a8 8 0 0 1 0 16z"/></svg>
+    </button>
+    <span class="thread" aria-hidden="true"></span>
+  </header>
+  <!-- /shell:header -->
+
+  <main id="main">
+    <form class="controls wrap" id="controls" aria-label="What to analyse">
+      <div class="ctrl">
+        <span class="ctrl-label" id="lbl-dataset">Variable</span>
+        <span class="seg-host"><select id="dataset" name="variable" aria-labelledby="lbl-dataset"></select></span>
+      </div>
+      <div class="ctrl">
+        <span class="ctrl-label" id="lbl-season">Season</span>
+        <span class="seg-host"><select id="season" name="season" aria-labelledby="lbl-season"></select></span>
+      </div>
+      <div class="ctrl">
+        <span class="ctrl-label">Years</span>
+        <span class="years">
+          <span class="pick" data-label="First year"><select id="start" name="start" aria-label="First year"></select></span>
+          <span aria-hidden="true">to</span>
+          <span class="pick" data-label="Last year"><select id="end" name="end" aria-label="Last year"></select></span>
+        </span>
+      </div>
+    </form>
+
+    <aside class="case-note" id="case-note" aria-label="Case file" hidden>
+      <div class="wrap">
+        <div>
+          <p class="case-title" id="case-title"></p>
+          <h2 id="case-question"></h2>
+        </div>
+        <p id="case-look"></p>
+        <div class="case-actions">
+          <a class="btn small" id="case-next" href="#">Next case</a>
+          <button type="button" class="btn quiet small" id="case-close">Close</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="ask wrap" aria-labelledby="question">
+      <h1 id="question">Earth’s climate, tile by tile</h1>
+      <div>
+        <p class="answer" id="answer" aria-live="polite">Reading NASA records…</p>
+        <button type="button" class="btn small" id="retry" hidden>Try again</button>
+        <figure class="shares" id="shares" hidden>
+          <div class="shares-bar" role="img"><span></span><span></span><span></span></div>
+          <figcaption class="shares-key" id="shares-key"></figcaption>
+        </figure>
+        <p class="new-here">New here? <button type="button" class="textlink" data-tour>Take the two-minute tour</button></p>
+      </div>
+    </section>
+
+    <section class="desk wrap" id="map-section" aria-label="Map and place">
+      <figure class="map-figure">
+        <div class="map-tools">
+          <div class="units" id="view-group" role="radiogroup" aria-label="View">
+            <label><input type="radio" name="view" value="flat" checked><span>Map</span></label>
+            <label><input type="radio" name="view" value="globe"><span>Globe</span></label>
+          </div>
+          <div class="units" id="mode-group" role="radiogroup" aria-label="The map shows">
+            <label><input type="radio" name="mode" value="trend" checked><span>Trend</span></label>
+            <label><input type="radio" name="mode" value="year"><span>Year by year</span></label>
+          </div>
+          <div class="units" id="units-group" role="radiogroup" aria-label="Units" hidden>
+            <label><input type="radio" name="units" value="abs" checked><span id="units-abs">mm/day</span></label>
+            <label><input type="radio" name="units" value="rel"><span>% of mean</span></label>
+          </div>
+          <label class="toggle" id="robust-toggle"><input type="checkbox" id="robust-only" checked><span>Fade trends that could be chance</span></label>
+        </div>
+        <div class="map-wrap" id="map-wrap">
+          <canvas id="map" tabindex="0" role="application" aria-label="World map of trends. Use the arrow keys to move from tile to tile. The panel after the map describes each one." aria-describedby="map-help"></canvas>
+          <div class="tip" id="tip" aria-hidden="true" hidden></div>
+          <div class="busy" id="busy" hidden><span></span></div>
+        </div>
+        <div class="player" id="player" hidden>
+          <button type="button" class="play" id="play" aria-label="Play the years" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2.5v11l9-5.5z"/><path class="i-pause" d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
+          </button>
+          <input type="range" id="year" step="1" aria-label="Year shown on the map">
+          <output id="year-out" for="year"></output>
+        </div>
+        <figcaption class="map-foot">
+          <div class="legend" id="legend" role="img"></div>
+          <p class="map-help" id="map-help"></p>
+        </figcaption>
+        <div class="timeline-wrap">
+          <p class="timeline-label" id="timeline-label"></p>
+          <div id="timeline"></div>
+        </div>
+      </figure>
+
+      <aside class="place" id="place" aria-labelledby="place-name">
+        <div class="find" id="find" role="search">
+          <label class="sr" for="find-input">Find a place</label>
+          <div class="find-box">
+            <input id="find-input" name="place" type="text" placeholder="Find a country, city or 28, 77…" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list">
+            <button class="find-here" type="button" aria-label="Use my location" title="Use my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+          </div>
+          <ul class="find-list" id="find-list" role="listbox" aria-label="Places" hidden></ul>
+          <p class="find-note" role="status"></p>
+        </div>
+        <div aria-live="polite">
+          <h2 id="place-name">Global average</h2>
+          <p class="place-coords" id="place-coords"></p>
+          <p class="place-verdict" id="place-verdict"></p>
+        </div>
+        <div class="place-chart" id="place-chart"></div>
+        <dl class="place-stats" id="place-stats"></dl>
+        <div class="place-actions">
+          <button type="button" class="btn quiet small" id="reset-place" hidden>Back to the global average</button>
+          <button type="button" class="btn quiet small" id="download" disabled>Download CSV</button>
+          <button type="button" class="btn quiet small" id="copy-link">Copy link</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="block wrap" id="patterns" aria-labelledby="patterns-title">
+      <h2 id="patterns-title">Where change is strongest</h2>
+      <div class="patterns-grid">
+        <div>
+          <p class="note" id="hotspot-note"></p>
+          <ol class="hotspot-list" id="hotspots"></ol>
+        </div>
+        <figure class="zonal">
+          <h3>By latitude</h3>
+          <p class="note">Average trend along each band of latitude. Bars turn paler where fewer tiles have a robust trend.</p>
+          <div id="zonal"></div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="record" id="record" aria-labelledby="record-title">
+      <div class="wrap record-head">
+        <h2 id="record-title">The whole record, one stripe per year</h2>
+        <p class="note" id="record-sub"></p>
+      </div>
+      <div class="stripes" id="stripes" role="img" aria-labelledby="record-title record-sub"></div>
+      <p class="stripes-read wrap" id="stripes-read"></p>
+    </section>
+
+    <section class="block wrap" id="method" aria-labelledby="method-title">
+      <h2 id="method-title">How this trend was tested</h2>
+      <p class="lede" id="explain-for"></p>
+      <ol class="explain" id="explain">
+        <li><h3>One value per year</h3><div class="explain-fig"></div><p class="explain-text"></p></li>
+        <li><h3>Every pair of years votes</h3><div class="explain-fig"></div><p class="explain-text"></p></li>
+        <li><h3>Could it be chance?</h3><div class="explain-fig"></div><p class="explain-text"></p></li>
+        <li><h3>Thousands of tests at once</h3><div class="explain-fig"></div><p class="explain-text"></p></li>
+      </ol>
+      <div class="method-notes">
+        <div>
+          <h3>Reading it carefully</h3>
+          <p>A robust trend means the change is unlikely to be noise. It doesn’t say why it happened. Gridded records smooth over local detail, and early decades rest on fewer observations, so tiles with data in fewer than 70% of the chosen years are left blank.</p>
+          <p>Trends are Sen’s slopes with Mann–Kendall tests corrected for persistence (Hamed &amp; Rao, 1998). The map controls the false discovery rate at 10% (Benjamini &amp; Hochberg, 1995; Wilks, 2016). Shifts are found with the Pettitt test. Regions average tiles with cos(latitude) weights and skip years with under 80% coverage.</p>
+        </div>
+        <div>
+          <h3>Source</h3>
+          <div id="sources"></div>
+          <p class="fine" id="build-info"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block wrap" id="more-cases" aria-labelledby="more-title">
+      <h2 id="more-title">Open a case file</h2>
+      <ul class="case-rows" id="case-rows"></ul>
+    </section>
+    <noscript><p class="wrap">The atlas needs JavaScript, because it computes every trend in your browser.</p></noscript>
+  </main>
+
+  <!-- shell:footer -->
+  <footer class="foot">
+    <div class="foot-in">
+      <div>
+        <p class="foot-word" translate="no">DRIFT</p>
+        <p>An open atlas of how Earth’s climate is changing, computed in your browser from NASA records.</p>
+      </div>
+      <nav aria-label="Explore">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="atlas.html">Atlas</a></li>
+          <li><a href="index.html#cases">Case files</a></li>
+          <li><a href="points.html">Point lab</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Understand">
+        <h2>Understand</h2>
+        <ul>
+          <li><a href="learn.html">Field guide</a></li>
+          <li><a href="atlas.html#method">How a trend is tested</a></li>
+          <li><a href="about.html#data">Data and credits</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Project">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="about.html">About Drift</a></li>
+          <li><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas">Source code</a></li>
+          <li><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas/issues/new">Report a problem</a></li>
+        </ul>
+      </nav>
+      <p class="foot-note fine">Data: NASA GISS GISTEMP v4, GPCP v2.3 and NASA POWER. Drift is an independent project and is not endorsed by NASA. It uses no cookies, accounts or trackers.</p>
+    </div>
+  </footer>
+  <!-- /shell:footer -->
+</body>
+</html>

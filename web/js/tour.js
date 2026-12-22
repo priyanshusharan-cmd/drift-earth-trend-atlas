@@ -1,19 +1,20 @@
-// Guided tour: a spotlight that walks a first-time visitor through Drift.
+// Guided tour: a spotlight that walks a first-time visitor through the atlas.
+
+import { calm } from "./site.js";
 
 const STEPS = [
-  { sel: "#controls", title: "Ask a question", text: "Choose a NASA variable, a season and any window of years. Every change recomputes about 16,000 trends in your browser." },
-  { sel: "#answer", title: "Read the answer", text: "This sentence is written from the live result: the global trend, how much of Earth changed robustly, and where change is strongest." },
-  { sel: "#globe-slot", title: "Spin the planet", text: "The globe is painted with the result. Drag to spin it, or click any place to read its trend." },
-  { sel: ".map-figure", title: "The atlas", text: "Each cell shows Sen's slope per decade. Cells without a statistically robust trend fade, so the real signal stands out. Drag a box to outline a region." },
-  { sel: "#place", title: "Inspect a place", text: "The time series, the fitted trend with its 95% band, the year of the largest shift, and the full statistics. Download any series as CSV." },
+  { sel: "#controls", title: "Ask a question", text: "Choose a variable, a season and any run of years. Every change recomputes the trend of every tile in your browser." },
+  { sel: ".ask", title: "Read the answer", text: "This is written from the live result: the global trend, how much of Earth changed robustly, and where change is strongest." },
+  { sel: ".map-figure", title: "Explore the map", text: "Each tile shows its trend per decade. Tiles whose trend could be chance fade. Click a tile to read it, or drag to outline a region." },
+  { sel: "#place", title: "Inspect a place", text: "Search for a place, then read its record, the fitted trend with its 95% range, the largest shift and the full statistics. You can download any series as CSV." },
   { sel: ".timeline-wrap", title: "Choose the period", text: "Drag the window over the global record to pick the years you want to test." },
-  { sel: "#cases", title: "Open a case file", text: "Six guided investigations, from Arctic warming to India's monsoon. Each one opens the live analysis with a question to answer." },
-  { sel: "#stripes", title: "One stripe per year", text: "The whole record at a glance, coloured by how far each year sat from the window's average." },
-  { sel: "#patterns", title: "Opposite trends", text: "A variable can rise in one region and fall in another. The latitude profile and the regions list show both directions." },
-  { sel: "#explain", title: "See the method", text: "Four steps show how Drift decides whether a change is real, using the place you selected. The Field Guide explains every term." },
+  { sel: "#patterns", title: "Compare regions", text: "A variable can rise in one region and fall in another. This list and the latitude chart show both." },
+  { sel: "#stripes", title: "See every year", text: "The whole record at a glance, coloured by how far each year sat from the average." },
+  { sel: "#explain", title: "Check the method", text: "Four steps show how the atlas decides whether a change is real, using the place you selected. The Field guide explains every term." },
+  { sel: "#case-rows", title: "Open a case file", text: "Six guided questions, from Arctic warming to India’s monsoon. Each one opens the live analysis." },
 ];
 
-let i = 0, root, hole, card;
+let i = 0, root, hole, card, before;
 
 function place() {
   const el = document.querySelector(STEPS[i].sel);
@@ -32,14 +33,13 @@ function place() {
 
 function show() {
   const s = STEPS[i];
-  card.querySelector(".tour-count").textContent = `${i + 1} / ${STEPS.length}`;
-  card.querySelector("h3").textContent = s.title;
+  card.querySelector(".tour-count").textContent = `Step ${i + 1} of ${STEPS.length}`;
+  card.querySelector("h2").textContent = s.title;
   card.querySelector("p").textContent = s.text;
   card.querySelector(".tour-back").disabled = i === 0;
   card.querySelector(".tour-next").textContent = i === STEPS.length - 1 ? "Finish" : "Next";
-  card.querySelector(".tour-dots").innerHTML = STEPS.map((_, k) => `<span class="${k === i ? "on" : ""}"></span>`).join("");
   const el = document.querySelector(s.sel);
-  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  el?.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: el.offsetHeight > innerHeight * 0.7 ? "start" : "center" });
   root.classList.remove("settled");
   clearTimeout(show.t);
   show.t = setTimeout(() => { place(); root.classList.add("settled"); }, 650);
@@ -53,28 +53,38 @@ function end() {
   removeEventListener("resize", place);
   removeEventListener("scroll", place);
   removeEventListener("keydown", keys);
-  setTimeout(() => root?.remove(), 300);
+  const old = root;
+  setTimeout(() => old?.remove(), 300);
   root = null;
+  before?.focus({ preventScroll: true });
 }
 
 function keys(e) {
   if (e.key === "Escape") end();
   if (e.key === "ArrowRight") next();
   if (e.key === "ArrowLeft") back();
+  if (e.key === "Tab") {
+    // Keep the focus inside the card while it is open.
+    const list = [...card.querySelectorAll("button:not(:disabled)")], at = list.indexOf(document.activeElement);
+    e.preventDefault();
+    list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();
+  }
 }
 
 export function startTour() {
   if (root) return;
   i = 0;
+  before = document.activeElement;
   root = document.createElement("div");
   root.className = "tour";
   root.innerHTML = `
     <div class="tour-hole"></div>
     <div class="tour-card" role="dialog" aria-modal="true" aria-label="Guided tour">
-      <div class="tour-head"><span class="tour-count"></span><button type="button" class="tour-x" aria-label="End the tour">×</button></div>
-      <h3></h3><p></p>
-      <div class="tour-foot"><span class="tour-dots" aria-hidden="true"></span>
-        <button type="button" class="tour-back">Back</button><button type="button" class="tour-next">Next</button></div>
+      <span class="tour-count"></span>
+      <h2></h2><p aria-live="polite"></p>
+      <div class="tour-foot">
+        <button type="button" class="btn small tour-next">Next</button><button type="button" class="btn quiet small tour-back">Back</button>
+        <button type="button" class="btn quiet small tour-x">Close</button></div>
     </div>`;
   document.body.append(root);
   hole = root.querySelector(".tour-hole");

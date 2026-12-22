@@ -160,6 +160,9 @@ function createGL(canvas) {
   };
 }
 
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
   // The cells canvas is `canvas`; the overlay sits exactly on top of it.
   const overlay = document.createElement("canvas");
@@ -178,7 +181,6 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
     selection: null, hover: null, draft: null,
     rotation: mode === "flat" ? [0, 0, 0] : [-20, -15, 0],
     morph: mode === "flat" ? 1 : 0,  // 0 = globe, 1 = flat map
-    extent: null,                     // optional (t) => [[x0, y0], [x1, y1]]
     globeFit: [0, 0, 1], flatFit: [0, 0, 1],
     colors: null, rgb: null, mix: 1, fade: null,
     theme: {},
@@ -188,10 +190,8 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
   function fits() {
     const { width: w, height: h } = state;
     const pad = 6;
-    const box = (t) => (state.extent ? state.extent(t) : [[pad, pad], [w - pad, h - pad]]);
-    const [[gx0, gy0], [gx1, gy1]] = box(0);
-    state.globeFit = [(gx0 + gx1) / 2, (gy0 + gy1) / 2, Math.min(gx1 - gx0, gy1 - gy0) / 2];
-    const ee = d3.geoEqualEarth().fitExtent(box(1), sphere);
+    state.globeFit = [w / 2, h / 2, Math.max(1, Math.min(w, h) / 2 - pad)];
+    const ee = d3.geoEqualEarth().fitExtent([[pad, pad], [w - pad, h - pad]], sphere);
     state.flatFit = [...ee.translate(), ee.scale()];
   }
 
@@ -520,6 +520,34 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
   }
   function stopInertia() { if (inertia) cancelAnimationFrame(inertia); inertia = null; }
 
+  /**
+   * Unfold the globe into the flat map ("flat") or fold it back ("globe").
+   * The globe turns to face 0°, 0° as it opens, so the map lands centred.
+   */
+  let unfolding = 0;
+  function setView(view, { center = null, duration = 1100 } = {}) {
+    cancelAnimationFrame(unfolding);
+    stopInertia();
+    const open = view === "flat", from = state.rotation.slice(), start = state.mode === "flat" ? 1 : state.morph;
+    const to = open ? [0, 0, 0] : center ? [-center[0], -Math.max(-60, Math.min(60, center[1])), 0] : [-20, -15, 0];
+    const turn = [((((to[0] - from[0]) % 360) + 540) % 360) - 180, to[1] - from[1]];
+    const land = () => { state.mode = view; state.morph = open ? 1 : 0; state.rotation = to; setProjection(); draw(); };
+    if (calm.matches || !duration || start === (open ? 1 : 0)) { land(); return; }
+    state.mode = "globe";
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / duration);
+      if (k >= 1) { land(); return; }
+      const spin = open ? ease(0, 0.7, k) : ease(0.3, 1, k);
+      state.rotation = [from[0] + turn[0] * spin, from[1] + turn[1] * spin, 0];
+      state.morph = start + ((open ? 1 : 0) - start) * (open ? ease(0.12, 1, k) : ease(0, 0.88, k));
+      setProjection();
+      draw();
+      unfolding = requestAnimationFrame(step);
+    };
+    unfolding = requestAnimationFrame(step);
+  }
+
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   if (canvas.parentElement) observer.observe(canvas.parentElement);
@@ -539,14 +567,7 @@ export function createMap(canvas, { mode = "flat", interactive = true } = {}) {
     setSelection(geom) { state.selection = geom; draw(); },
     setHover(geom) { if (geom !== state.hover) { state.hover = geom; draw(); } },
     rotate(rotation) { if (state.mode === "globe") setRotation(rotation); },
-    /** Unfold the globe (0) into the flat map (1). */
-    setMorph(t, rotation) {
-      state.morph = t;
-      if (rotation) state.rotation = rotation;
-      setProjection();
-      draw();
-    },
-    setExtent(extent) { state.extent = extent; fits(); setProjection(); draw(); },
+    setView,
     stopInertia,
     isBusy: () => !!drag || !!inertia,
     isDragging: () => !!drag,

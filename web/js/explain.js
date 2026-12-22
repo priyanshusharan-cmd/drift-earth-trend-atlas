@@ -28,6 +28,12 @@ function fade(sel, animate, delay = 0, duration = 400) {
   return sel.attr("opacity", 0).transition().delay(delay).duration(duration).attr("opacity", 1);
 }
 
+function independence({ nEff, n }) {
+  const k = Math.round(nEff);
+  if (k === n) return `Neighbouring years show no clear link here, so all <b>${n} years</b> count in full.`;
+  return `${k < n ? "Neighbouring years are alike" : "High and low years take turns"} here, so ${n} years count as about <b>${k} independent years</b>, and the test allows for that.`;
+}
+
 export function renderExplainer(root, d, animate) {
   const steps = root.querySelectorAll(".explain-fig");
   const notes = root.querySelectorAll(".explain-text");
@@ -87,7 +93,7 @@ export function renderExplainer(root, d, animate) {
       .attr("x1", x(x0)).attr("y1", y(ym + d.fit.slope * (x0 - xm)))
       .attr("x2", x(x1)).attr("y2", y(ym + d.fit.slope * (x1 - xm)));
     drawIn(sen, animate, 700, 600);
-    notes[1].innerHTML = `Each pair of years gives a slope. ${Math.round((up / total) * 100)}% of the ${total.toLocaleString()} pairs rise. Their median, <b>${per10(d.fit.slope)} ${d.units} per decade</b>, is Sen's slope.`;
+    notes[1].innerHTML = `Each pair of years gives a slope. ${Math.round((up / total) * 100)}% of the ${total.toLocaleString()} pairs rise. Their median, <b>${per10(d.fit.slope)} ${d.units} per decade</b>, is Sen’s slope.`;
   }
 
   // 3. Could it be chance?
@@ -111,7 +117,7 @@ export function renderExplainer(root, d, animate) {
       .attr("text-anchor", z > 0 ? "end" : "start").text(`z = ${z.toFixed(1)}`);
     fade(marker, animate, 650);
     const p = d.fit.p;
-    notes[2].innerHTML = `If nothing were changing, a score this far out would happen ${p < 0.001 ? "less than 1 time in 1,000" : `${(p * 100).toFixed(p < 0.01 ? 1 : 0)}% of the time`}. Year-to-year persistence makes ${pts.length} years count as about <b>${Math.round(d.fit.nEff)} independent years</b>, and the test allows for that.`;
+    notes[2].innerHTML = `If nothing were changing, a score this far out would happen ${p < 0.001 ? "less than 1 time in 1,000" : `${(p * 100).toFixed(p < 0.01 ? 1 : 0)}% of the time`}. ${independence(d.fit)}`;
   }
 
   // 4. Thousands of tests at once
