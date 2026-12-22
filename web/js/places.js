@@ -3,8 +3,17 @@
 
 const d3 = globalThis.d3;
 
+// Natural Earth shortens some names to fit on a map; write them out.
+const FULL = {
+  "Bosnia and Herz.": "Bosnia and Herzegovina", "Central African Rep.": "Central African Republic", "Congo": "Republic of the Congo",
+  "Dem. Rep. Congo": "Democratic Republic of the Congo", "Dominican Rep.": "Dominican Republic", "Eq. Guinea": "Equatorial Guinea",
+  "Falkland Is.": "the Falkland Islands", "Fr. S. Antarctic Lands": "French Southern and Antarctic Lands", "Macedonia": "North Macedonia",
+  "N. Cyprus": "Northern Cyprus", "S. Sudan": "South Sudan", "Solomon Is.": "the Solomon Islands", "United States of America": "United States", "W. Sahara": "Western Sahara",
+};
+export const fullName = (name) => FULL[name] ?? name;
+
 export function createGazetteer(countries) {
-  const features = countries.features.filter((f) => f.properties?.name);
+  const features = countries.features.filter((f) => f.properties?.name).map((f) => ({ ...f, properties: { ...f.properties, name: fullName(f.properties.name) } }));
   const centroids = features.map((f) => d3.geoCentroid(f));
   const bounds = features.map((f) => d3.geoBounds(f));
 
@@ -55,5 +64,8 @@ export function createGazetteer(countries) {
     return basin(point);
   }
 
-  return { name, coords, containing };
+  /** The outline of a country, by the name used everywhere else. */
+  const country = (n) => features.find((f) => f.properties.name === n) ?? null;
+
+  return { name, coords, containing, country };
 }
