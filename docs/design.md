@@ -12,14 +12,16 @@ The home page travels once along the temperature scale, from its coldest colour 
 
 One set of tiles stays on screen from the first second to the last. Each scene makes one point, and each transition is the answer to the sentence before it.
 
-| Scene | What it says | What the tiles do | Where the words sit |
+The words have one home: a caption under the picture, with the headline, the explanation and the numbers always in the same three places. A line of six parts separates it from the picture and fills as you read.
+
+| Scene | What it says | What the tiles do | What the numbers show |
 |---|---|---|---|
-| 1 | Where is Earth changing, and how fast? | A globe of the 1900s. The pointer flips tiles over to today and reads out both values. | Lower left, globe on the right |
-| 2 | 15% of the planet ran warmer than average. Then 99% did. | The globe steps through thirteen decades as you scroll. | Lower left, the numbers change in place |
-| 3 | How fast? About 0.2 °C every decade. | The globe unfolds. Tiles change from "how warm" to "how fast". | Under the map, with the legend |
-| 4 | The further north, the faster. | Each tile slides to its own latitude and rate. | Left, chart on the right |
-| 5 | One stripe for every year since 1900. | Tiles stack into 126 years. | A solid band below the stripes |
-| 6 | Now look up your place. | The stripes roll back into a globe that can be searched and clicked. | Left, globe on the right |
+| 1 | Where is Earth changing, and how fast? | A globe of the 1900s. The pointer flips tiles over to today and reads out both values. | Then and now, for the place under the pointer |
+| 2 | 15% of the planet was above average. Then 99% was. | The globe steps through thirteen decades as you scroll. | Thirteen decades, filling up |
+| 3 | How fast? About 0.2 °C every decade. | The globe unfolds. Tiles change from "how warm" to "how fast". | The colour scale |
+| 4 | The further north, the faster. | Each tile slides to its own latitude and rate. | The Arctic beside the planet |
+| 5 | One stripe for every year since 1900. | Tiles stack into 126 years. | One year and its temperature |
+| 6 | Now look up your place. | The stripes roll back into a globe that can be searched and clicked. | The search box |
 
 After the story the page becomes an ordinary document: case files, method, data.
 
@@ -50,14 +52,14 @@ The classes `.cold` and `.hot` in `base.css` carry these colours. Any control pl
 ## Motion
 
 - **Scroll is the clock.** The story is drawn from one number, so it runs backwards as well as forwards and never gets out of step.
-- **Hold, then move.** Each scene holds still while its words are read. Tiles travel only between scenes, while one text leaves and the next arrives.
+- **Hold, then move.** Each scene holds still while its words are read. Tiles travel only between scenes. Halfway, the caption swaps in place, so there is always something to read.
 - **One wave.** Tiles start at slightly different moments, ordered by longitude, latitude or year, so a change crosses the screen in the direction the sentence points.
 - **One curve.** Interface motion uses `cubic-bezier(.22, 1, .36, 1)` at 160 ms for feedback, 320 ms for state changes and 700 ms for arrivals.
 - **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The blue opening stays in place from one page to the next and changes its height. The old words fade out before the new ones fade in, so two headlines are never on screen together. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
 - **Figures play once.** Charts and the field guide drawings animate the first time they are seen, then stay still unless someone changes them.
 - **Words hold still.** Text that changes, such as a place name or a year, sits in a box with a fixed size, so nothing beside it moves.
 - **Smooth first.** Motion runs at the refresh rate of the screen, up to 120 frames a second. When a computer falls behind, the picture gets a little softer instead of slower, and sharpens again once there is room.
-- **Every window shape.** The opening planet measures the words beside it and takes the largest spot that touches none of them. A phone on its side gets words on the left and the picture on the right. Turning or resizing keeps your place in the story.
+- **Every window shape.** The caption is measured first and is as tall as its longest scene. The picture gets everything above it, so tiles never cross the words. A phone on its side gets words on the left and the picture on the right. Turning or resizing keeps your place in the story.
 - **Reduced motion.** Scenes change without travel, nothing plays by itself, and every control still works.
 
 ## Colour
