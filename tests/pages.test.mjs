@@ -20,7 +20,7 @@ test("every internal link, picture and script exists, and so does its anchor", (
       if (hash && local.endsWith(".html") && !hash.includes("=")) assert.match(read(local), new RegExp(`id="${hash}"`), `${name} points to ${url}`);
     }
   }
-  for (const file of files("css/")) for (const [, url] of read(file).matchAll(/url\((?!data:)["']?([^)"']+)/g)) assert.ok(existsSync(new URL(url, new URL(file, web))), `${file} points to ${url}`);
+  for (const file of files("css/")) for (const [, url] of read(file).matchAll(/url\(["']?(?!data:|["'])([^)"']+)/g)) assert.ok(existsSync(new URL(url, new URL(file, web))), `${file} points to ${url}`);
 });
 
 test("nothing is loaded from another site", () => {

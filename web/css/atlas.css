@@ -19,7 +19,8 @@
 .units input:focus-visible + span { outline: 3px solid var(--cold-3); outline-offset: 2px; }
 @media (hover: hover) { .seg-opt:is([aria-checked="false"], [aria-pressed="false"]):hover, .units label:hover input:not(:checked) + span { background: var(--wash); } }
 
-.years { display: flex; align-items: center; gap: 10px; }
+.years { display: flex; align-items: center; gap: 10px; height: 45px; }
+.opening-atlas { margin-bottom: clamp(24px, 2.6vw, 40px); }
 .pick-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 45px; padding: 0 12px; border: 1.5px solid var(--ink); background: var(--surface); font-size: 1rem; font-variant-numeric: tabular-nums; cursor: pointer; }
 .pick-btn:hover { background: linear-gradient(var(--wash), var(--wash)), var(--surface); }
 .pick-chev { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.75; transition: transform .16s var(--ease); }
@@ -32,10 +33,10 @@
 .pick-opt[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
 
 /* Case file note */
-.case-note { background: var(--cold-5); color: #f3f8fa; --b-ink: #f3f8fa; --b-on: #053061; }
-.case-note .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) auto; gap: 16px clamp(24px, 4vw, 64px); align-items: center; padding-block: 24px 26px; }
+.case-note .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) auto; gap: 16px clamp(24px, 4vw, 64px); align-items: center; padding-block: 24px 26px; }
+.case-note .wrap::before { content: ""; position: absolute; inset: 0 var(--gutter) auto; border-top: 1px solid var(--rule); }
 .case-note h2 { font-size: var(--t-4); line-height: 1.15; max-width: 30ch; margin-top: 4px; letter-spacing: -.015em; }
-.case-title { color: #a9d3e8; }
+.case-title { color: var(--accent); }
 .case-actions { display: flex; gap: 10px; }
 
 /* The answer */
@@ -195,21 +196,26 @@ svg { font-family: var(--text); }
 @media (max-width: 1000px) {
   .desk, .patterns-grid, .ask, .record-head { grid-template-columns: minmax(0, 1fr); }
   .ask h1 { max-width: none; }
-  .case-note .wrap { grid-template-columns: 1fr; }
+  .case-note .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; padding-block: 18px 10px; } .case-actions { grid-column: 2; }
   .case-rows { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) {
-  .controls { gap: 14px 20px; }
+  .case-note .wrap { grid-template-columns: minmax(0, 1fr); } .case-actions { grid-column: 1; }
+  .controls { gap: 14px 12px; }
   .ctrl:has(#dataset) { width: 100%; }
   .seg { display: flex; }
   .seg-opt { flex: 1 0 auto; min-height: 46px; padding-inline: 10px; }
   /* Five seasons do not fit in a row, so phones get their own menu. */
-  .seg-host.native select { position: static; width: auto; height: 48px; opacity: 1; pointer-events: auto; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: var(--surface); }
+  .seg-host.native select { position: static; width: auto; height: 48px; opacity: 1; pointer-events: auto; appearance: none; padding: 0 28px 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23f3f8fa' stroke-width='1.75'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") right 9px center / 12px no-repeat; }
   .seg-host.native .seg { display: none; }
-  .pick-btn { min-height: 48px; }
+  .pick-btn { min-height: 48px; } .years { height: 48px; }
   .answer { min-height: 0; }
   .map-wrap[data-view="globe"] { aspect-ratio: 1; }
   .units { flex: 1 1 auto; } .units label { flex: 1; } .units span { min-height: 44px; }
   .map-foot, .method-notes, .explain, .case-rows { grid-template-columns: 1fr; }
   .stripes { height: 200px; }
+}
+/* Variable, season and years share one row on small laptops and tablets. */
+@media (min-width: 701px) and (max-width: 940px) {
+  .controls { column-gap: 16px; } .seg-opt { padding: 0 7px; font-size: .9375rem; } .pick-btn { padding: 0 9px; gap: 6px; font-size: .9375rem; } .years { gap: 7px; }
 }

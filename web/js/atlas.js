@@ -3,7 +3,7 @@
 
 import { loadCatalog, loadWorld, loadMeta, loadCube, cubeUrl, cellSeries, grid } from "./data.js";
 import { trend, pettitt, effectiveYears, regionalSeries, fdrThreshold } from "./stats.js";
-import { niceStep, makeScale, mix } from "./palette.js";
+import { niceStep, makeScale, mix, onBlue } from "./palette.js";
 import { createMap, boxPolygon } from "./map.js";
 import { seriesChart, zonalChart, timeline, fmt } from "./chart.js";
 import { areaShares, zonalProfile, hotspots, areaFraction } from "./findings.js";
@@ -415,6 +415,9 @@ function counter(key, value, kind) {
   const text = kind === "pct" ? pct(value) : size(value);
   return `<span class="num" data-key="${key}" data-kind="${kind}" data-value="${value}">${text}</span>`;
 }
+/** A place name inside a sentence: "the Arctic", "Kenya", "waters near Kenya". */
+const inText = (name) => cap(name).replace(/^(The|Waters) /, (w) => w.toLowerCase());
+
 function runCounters(root) {
   root.querySelectorAll(".num").forEach((el) => {
     const { key, kind } = el.dataset;
@@ -539,16 +542,16 @@ function renderHero() {
     const bar = $("shares");
     bar.hidden = false;
     const [down0, flat0, up0] = bar.querySelectorAll(".shares-bar span");
-    const sc = app.scale;
+    const [falls, rises] = [-4, 4].map((k) => onBlue(app.meta.palette, k, 1));
     down0.style.flexBasis = `${shares.down * 100}%`;
     flat0.style.flexBasis = `${shares.flat * 100}%`;
     up0.style.flexBasis = `${shares.up * 100}%`;
-    down0.style.background = sc.ramp[1];
-    up0.style.background = sc.ramp[sc.ramp.length - 2];
+    down0.style.background = falls;
+    up0.style.background = rises;
     $("shares-key").innerHTML =
-      `<span><i style="background:${sc.ramp[1]}"></i>${cap(words.antiNoun)} <b>${pct(shares.down)}</b></span>` +
+      `<span><i style="background:${falls}"></i>${cap(words.antiNoun)} <b>${pct(shares.down)}</b></span>` +
       `<span><i style="background:var(--nodata)"></i>No robust change <b>${pct(shares.flat)}</b></span>` +
-      `<span><i style="background:${sc.ramp[sc.ramp.length - 2]}"></i>${cap(words.noun)} <b>${pct(shares.up)}</b></span>`;
+      `<span><i style="background:${rises}"></i>${cap(words.noun)} <b>${pct(shares.up)}</b></span>`;
     bar.querySelector(".shares-bar").setAttribute("aria-label",
       `${pct(shares.up)} robust ${words.noun}, ${pct(shares.flat)} no robust change, ${pct(shares.down)} robust ${words.antiNoun}`);
   }
@@ -753,10 +756,10 @@ function renderPlace({ animate = false } = {}) {
   $("download").disabled = false;
   app.lastSeries = { name, years: series.years, values: series.values, fit, units: meta.units };
   app.explain = {
-    years: ys, values: disp, fit, name: `${meta.name} for ${sel.type === "globe" ? "the whole globe" : cap(name)}`,
+    years: ys, values: disp, fit, name: `${meta.name} for ${sel.type === "globe" ? "the whole globe" : inText(name)}`,
     season: seasonPhrase(), units: unitLabel(), fieldP: app.field.p, threshold: app.threshold,
   };
-  $("explain-for").textContent = `These four steps use the real numbers for ${sel.type === "globe" ? "the global average" : cap(name)}, ${s.start}–${s.end}. Pick another place and they redraw.`;
+  $("explain-for").textContent = `These four steps use the real numbers for ${sel.type === "globe" ? "the global average" : inText(name)}, ${s.start}–${s.end}. Pick another place and they redraw.`;
   renderExplainer($("explain"), app.explain, animateIfSeen($("explain")));
 }
 
@@ -1016,7 +1019,7 @@ async function boot() {
     app.map.setBasemap(topojson.feature(world, world.objects.land), topojson.mesh(world, world.objects.countries, (a, b) => a !== b));
     app.gazetteer = createGazetteer(topojson.feature(world, world.objects.countries));
 
-    $("dataset").replaceChildren(...catalog.datasets.map((d) => option(d.id, cap(d.name), false)));
+    $("dataset").replaceChildren(...catalog.datasets.map((d) => option(d.id, cap(d.name.replace("surface ", "")), false)));
     const ds = catalog.datasets.some((d) => d.id === app.state.ds) ? app.state.ds : catalog.datasets[0].id;
     $("dataset").value = ds;
     $("robust-only").checked = app.state.robustOnly;

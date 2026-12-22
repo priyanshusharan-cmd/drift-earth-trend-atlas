@@ -27,7 +27,7 @@ export const CASES = [
   {
     id: "monsoon",
     title: "India’s summer monsoon",
-    question: "Has June–August rainfall over India changed since 1979?",
+    question: "Has summer monsoon rain over India changed since 1979?",
     look: "Check whether the trend is robust. Switch the units to % of mean to compare the change with how much rain normally falls.",
     hash: "d=gpcp&s=jja&y=1979-2025&p=b68.0,8.0,90.0,28.0",
   },
@@ -41,7 +41,7 @@ export const CASES = [
   {
     id: "tropics",
     title: "Rain over the Pacific",
-    question: "Can rainfall rise in one part of the Pacific while falling in another?",
+    question: "Can rain rise in one part of the Pacific and fall in another?",
     look: "Look at the map as well as the box. The list of regions further down shows wetting and drying side by side.",
     hash: "d=gpcp&s=annual&y=1979-2025&p=b120.0,-10.0,160.0,10.0",
   },
