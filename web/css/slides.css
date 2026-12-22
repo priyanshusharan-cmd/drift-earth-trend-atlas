@@ -1,0 +1,38 @@
+/* The seven slides warm up from the coldest colour of the scale to the hottest. */
+:root { --s-ground: #053061; --s-ink: #fff; --s-soft: #d1e5f0; }
+:root[data-ground="cold-4"] { --s-ground: #1a5695; }
+:root[data-ground="cold-1"] { --s-ground: #d1e5f0; --s-ink: #04213f; --s-soft: #2c4a63; }
+:root[data-ground="ground"] { --s-ground: #eef3f5; --s-ink: #04213f; --s-soft: #37536b; }
+:root[data-ground="warm-1"] { --s-ground: #fddbc7; --s-ink: #3d0010; --s-soft: #6b2a2a; }
+:root[data-ground="hot-4"] { --s-ground: #a3162a; --s-soft: #fde3d6; }
+:root[data-ground="hot-5"] { --s-ground: #67001f; --s-soft: #fddbc7; }
+body { background: var(--s-ground); color: var(--s-ink); transition: background-color .7s var(--ease), color .32s; --b-ink: var(--s-ink); --b-on: var(--s-ground); }
+.deck { min-height: 100svh; display: grid; }
+.slide { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 96px); align-items: center; padding: clamp(28px, 5vw, 80px) var(--gutter) 104px; visibility: hidden; opacity: 0; transition: opacity .18s, visibility 0s .18s; }
+.slide.on { visibility: visible; opacity: 1; transition: opacity .42s .12s; }
+.s-text { display: grid; gap: clamp(18px, 2vw, 30px); }
+.s-text p { color: var(--s-soft); max-width: 56ch; }
+.s-lede { font-size: clamp(1.25rem, 1rem + .9vw, 1.75rem); line-height: 1.4; }
+.s-title { display: grid; gap: 28px; }
+.s-title h1 { font: clamp(5rem, 11vw, 12rem)/.8 var(--melt); letter-spacing: -.02em; font-variation-settings: "YEAR" 1979; }
+.slide h2 { font-size: clamp(2rem, 1rem + 2.9vw, 4rem); }
+.s-shot { display: block; width: 100%; height: auto; box-shadow: 0 30px 60px -30px rgba(0, 10, 25, .6); }
+.s-open .s-shot { position: absolute; inset: 0 0 0 17%; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; box-shadow: none; }
+.slide.s-open { overflow: hidden; position: relative; } .s-open .s-text { position: relative; z-index: 1; } .s-open .s-lede { max-width: 24ch; }
+.pts { list-style: none; margin: 0; padding: 0; }
+.pts li { padding-block: 13px; border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+.pts h3 { font-size: 1.25rem; } .pts p { margin-top: 4px; }
+/* Text and picture arrive from the side you are heading to. */
+.slide .s-text { transform: translateX(48px); } .slide .s-shot { transform: translateX(120px); }
+.deck[data-way="back"] .slide .s-text { transform: translateX(-48px); } .deck[data-way="back"] .slide .s-shot { transform: translateX(-120px); }
+.deck .slide.on :is(.s-text, .s-shot) { transform: none; transition: transform .7s var(--ease); }
+.s-nav { position: fixed; inset: auto 0 0; display: flex; align-items: center; gap: 10px; padding: 14px var(--gutter) calc(14px + env(safe-area-inset-bottom)); background: var(--s-ground); transition: background-color .7s var(--ease); }
+.s-nav a { color: inherit; margin-right: auto; padding-block: 10px; }
+.s-count { font-variant-numeric: tabular-nums; margin-right: 8px; }
+.s-nav button { width: 52px; height: 48px; display: grid; place-items: center; border: 1.5px solid currentColor; background: none; color: inherit; cursor: pointer; transition: background .16s, color .16s; }
+.s-nav button:hover:not(:disabled) { background: var(--s-ink); color: var(--s-ground); }
+.s-nav button:disabled { opacity: .4; cursor: default; }
+.s-nav svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+@media (max-width: 900px) { .slide { grid-template-columns: minmax(0, 1fr); align-content: start; } .s-open .s-shot { inset: auto 0 72px; height: 46%; } }
+/* Printing puts every slide on its own page. */
+@media print { @page { size: 1600px 900px; margin: 0; } .deck { display: block; } .slide { visibility: visible; opacity: 1; height: 900px; break-after: page; color: #04213f; } .slide .s-text, .slide .s-shot { transform: none !important; } .s-text p { color: #37536b; } .s-nav { display: none; } }
