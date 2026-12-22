@@ -41,6 +41,15 @@ test("sharpness comes back after a slow start", () => {
   assert.deepEqual([r.fps, r.density], [60, 2]);
 });
 
+test("a battery saver that caps the screen at 30 is left alone", () => {
+  assert.deepEqual(run({ hz: 30, drawing: () => 4 }), { fps: 30, density: 2, resizes: 0 });
+  assert.ok(run({ hz: 30, drawing: (d) => 14 * d * d }).density < 2, "a truly slow drawing still gets softer");
+});
+
+test("a change that does not help is tried less and less often", () => {
+  assert.ok(run({ hz: 60, drawing: () => 30, seconds: 300 }).resizes <= 8);
+});
+
 test("a very large window starts below twice the pixels", () => {
   const { density } = run({ hz: 60, drawing: () => 4, seconds: 1, width: 2560, height: 1440 });
   assert.ok(density > 1.1 && density < 1.25);
