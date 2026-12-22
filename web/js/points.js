@@ -1,6 +1,7 @@
 // Point lab: NASA POWER (MERRA-2) monthly records at eight places. Every
 // number on the page is computed here from the monthly values.
-import { trend, pettitt, fdrThreshold } from "./stats.js";
+import { trend, pettitt, fdrThreshold, effectiveYears } from "./stats.js";
+import { calm } from "./site.js";
 
 const d3 = globalThis.d3, topojson = globalThis.topojson;
 const $ = (id) => document.getElementById(id);
@@ -8,7 +9,6 @@ const DAYS = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const SEASONS = { annual: ["Whole year", [1,2,3,4,5,6,7,8,9,10,11,12]], djf: ["Dec–Feb", [12,1,2]], mam: ["Mar–May", [3,4,5]], jja: ["Jun–Aug", [6,7,8]], son: ["Sep–Nov", [9,10,11]] };
 const ATLAS = { T2M: "gistemp", PRECTOTCORR: "gpcp" };
 const Q = 0.10;
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const st = { par: "T2M", season: "annual", start: 1984, end: 2024, sel: null };
 let D, world, results = [];
@@ -46,13 +46,14 @@ function compute() {
   if (!st.sel || !results.some((r) => r.p.id === st.sel)) st.sel = results[0].p.id;
 }
 
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const per10 = (r) => (r.t ? r.t.slope * 10 : NaN);
 const fmt = (v, d = 2) => (v === v ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}` : "–");
 const color = (r, max) => {
   if (!r.t) return "var(--nodata)";
   const k = Math.min(1, Math.abs(per10(r)) / max);
   const warm = st.par === "PRECTOTCORR" || st.par === "RH2M" ? (per10(r) > 0 ? "#35978f" : "#bf812d") : (per10(r) > 0 ? "#d6604d" : "#4393c3");
-  return r.robust ? d3.interpolateRgb("#f2efe9", warm)(0.35 + 0.65 * k) : "var(--nodata)";
+  return r.robust ? d3.interpolateRgb("#f7f7f7", warm)(0.35 + 0.65 * k) : "var(--nodata)";
 };
 const verdict = (r) => !r.t ? "Too few years" : !r.robust ? "No robust trend" : per10(r) > 0 ? "Robust rise" : "Robust fall";
 
@@ -69,7 +70,7 @@ function spark(svgEl, r, max) {
     svg.append("line").attr("class", "pl-fit").attr("stroke", color(r, max) === "var(--nodata)" ? "var(--ink-3)" : color(r, max))
       .attr("x1", x(st.start)).attr("x2", x(st.end)).attr("y1", y(f(st.start))).attr("y2", y(f(st.end)));
   }
-  if (!reduce) {
+  if (!calm.matches) {
     const L = path.node().getTotalLength();
     path.attr("stroke-dasharray", L).attr("stroke-dashoffset", L).transition().duration(1200).ease(d3.easeCubicOut).attr("stroke-dashoffset", 0);
   }
@@ -81,16 +82,14 @@ function renderCards() {
   host.replaceChildren();
   results.forEach((r, i) => {
     const li = document.createElement("li");
-    li.className = "pl-card spot" + (r.p.id === st.sel ? " on" : "");
+    li.className = "pl-card" + (r.p.id === st.sel ? " on" : "");
     li.style.setProperty("--i", i);
-    const up = per10(r) > 0;
     li.innerHTML = `<button type="button" aria-pressed="${r.p.id === st.sel}">
-      <span class="pl-card-head"><span class="pl-name">${r.p.name}</span>
-      <span class="pl-arrow ${r.robust ? (up ? "up" : "down") : "flat"}" aria-hidden="true">${r.robust ? (up ? "↗" : "↘") : "→"}</span></span>
+      <span class="pl-name">${r.p.name}</span>
       <svg class="pl-sparkline" aria-hidden="true"></svg>
       <span class="pl-rate"><b>${fmt(per10(r))}</b> ${r.unit} per decade</span>
-      <span class="pl-verdict ${r.robust ? "yes" : ""}">${verdict(r)} · p ${r.t ? (r.t.p < 0.001 ? "< 0.001" : "= " + r.t.p.toFixed(3)) : "–"}</span></button>`;
-    li.querySelector("button").addEventListener("click", () => { st.sel = r.p.id; renderAll(false); $("pl-detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
+      <span class="pl-verdict">${verdict(r)}, p ${r.t ? (r.t.p < 0.001 ? "< 0.001" : "= " + r.t.p.toFixed(3)) : "–"}</span></button>`;
+    li.querySelector("button").addEventListener("click", () => { st.sel = r.p.id; renderAll(false); $("pl-detail").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" }); });
     host.append(li);
     spark(li.querySelector("svg"), r, max);
   });
@@ -109,39 +108,39 @@ function renderMap() {
   const g = svg.selectAll("g.pl-pin").data(results).join("g").attr("class", (r) => "pl-pin" + (r.p.id === st.sel ? " on" : ""))
     .attr("transform", (r) => `translate(${proj([r.p.lon, r.p.lat])})`).style("cursor", "pointer")
     .on("click", (_, r) => { st.sel = r.p.id; renderAll(false); });
-  g.append("circle").attr("class", "pl-ring").attr("r", 9).attr("stroke", (r) => color(r, max));
-  g.append("circle").attr("r", 7).attr("fill", (r) => color(r, max)).attr("stroke", "var(--ink)").attr("stroke-width", 1.2);
-  g.append("text").attr("y", -14).attr("text-anchor", "middle").attr("class", "pl-pin-label").text((r) => r.p.name);
+  g.append("rect").attr("class", "pl-ring").attr("x", -12).attr("y", -12).attr("width", 24).attr("height", 24);
+  g.append("rect").attr("x", -8).attr("y", -8).attr("width", 16).attr("height", 16).style("fill", (r) => color(r, max)).attr("stroke", "var(--ink)").attr("stroke-width", 1.25);
+  g.append("text").attr("y", -18).attr("text-anchor", "middle").attr("class", "pl-pin-label").text((r) => r.p.name);
   g.append("title").text((r) => `${r.p.name}: ${fmt(per10(r))} ${r.unit} per decade, ${verdict(r).toLowerCase()}`);
 }
 
 function renderRank() {
   const el = $("pl-rank"), rows = [...results].filter((r) => r.t).sort((a, b) => per10(b) - per10(a));
-  const w = el.clientWidth || 600, rowH = 34, h = rows.length * rowH + 30, mid = 190;
+  const w = el.clientWidth || 600, rowH = 40, h = rows.length * rowH + 34, mid = Math.min(190, w * 0.4);
   const svg = d3.select(el).attr("viewBox", `0 0 ${w} ${h}`);
   svg.selectAll("*").remove();
   const ext = d3.max(rows, (r) => Math.max(Math.abs(per10(r)), Math.abs(r.t.upper * 10), Math.abs(r.t.lower * 10))) || 1;
   const x = d3.scaleLinear().domain([-ext, ext]).nice().range([mid, w - 20]);
   svg.append("line").attr("class", "pl-zero").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 8).attr("y2", h - 18);
-  svg.append("g").attr("transform", `translate(0,${h - 18})`).attr("class", "pl-axis").call(d3.axisBottom(x).ticks(5).tickSize(0).tickFormat((v) => fmt(v, 1)));
+  svg.append("g").attr("transform", `translate(0,${h - 18})`).attr("class", "axis").call(d3.axisBottom(x).ticks(5).tickSize(0).tickFormat((v) => fmt(v, 1)));
   const max = d3.max(results, (r) => Math.abs(per10(r)) || 0) || 1;
   const g = svg.selectAll("g.pl-row").data(rows).join("g").attr("class", "pl-row").attr("transform", (_, i) => `translate(0,${8 + i * rowH})`)
     .style("cursor", "pointer").on("click", (_, r) => { st.sel = r.p.id; renderAll(false); });
   g.append("text").attr("x", mid - 12).attr("y", 18).attr("text-anchor", "end").attr("class", (r) => "pl-row-name" + (r.p.id === st.sel ? " on" : "")).text((r) => r.p.name);
   g.append("line").attr("class", "pl-ci").attr("y1", 14).attr("y2", 14).attr("x1", (r) => x(r.t.lower * 10)).attr("x2", (r) => x(r.t.upper * 10));
-  const bars = g.append("rect").attr("y", 6).attr("height", 16).attr("rx", 4).attr("fill", (r) => color(r, max))
+  const bars = g.append("rect").attr("y", 4).attr("height", 20).style("fill", (r) => color(r, max))
     .attr("x", x(0)).attr("width", 0);
   const fin = (sel) => sel.attr("x", (r) => Math.min(x(0), x(per10(r)))).attr("width", (r) => Math.abs(x(per10(r)) - x(0)));
-  if (reduce) fin(bars); else fin(bars.transition().duration(900).delay((_, i) => i * 70).ease(d3.easeCubicOut));
+  if (calm.matches) fin(bars); else fin(bars.transition().duration(900).delay((_, i) => i * 70).ease(d3.easeCubicOut));
 }
 
 function renderDetail() {
   const r = results.find((x) => x.p.id === st.sel), P = D.params[st.par];
   $("pl-d-name").textContent = r.p.name;
-  $("pl-d-coords").textContent = `${Math.abs(r.p.lat).toFixed(1)}°${r.p.lat >= 0 ? "N" : "S"}, ${Math.abs(r.p.lon).toFixed(1)}°${r.p.lon >= 0 ? "E" : "W"} · ${P.name} · ${SEASONS[st.season][0]} · ${st.start}–${st.end}`;
+  $("pl-d-coords").textContent = `${Math.abs(r.p.lat).toFixed(1)}°${r.p.lat >= 0 ? "N" : "S"}, ${Math.abs(r.p.lon).toFixed(1)}°${r.p.lon >= 0 ? "E" : "W"}. ${P.name}, ${SEASONS[st.season][0].toLowerCase().replace(/^(dec|mar|jun|sep)/, cap).replace(/–(feb|may|aug|nov)/, (_, m) => `–${cap(m)}`)}, ${st.start}–${st.end}`;
   const t = r.t;
   $("pl-d-verdict").innerHTML = !t ? "Not enough years with data." :
-    `<b>${fmt(t.slope * 10)} ${r.unit} per decade.</b> ${r.robust ? (t.slope > 0 ? "A robust rise:" : "A robust fall:") : "Not robust:"} ${r.robust ? "it survives the false discovery test across all eight places." : "a change this size could plausibly be chance."}`;
+    `<b>${fmt(t.slope * 10)} ${r.unit} per decade</b><br>${r.robust ? `A robust ${t.slope > 0 ? "rise" : "fall"} that passes the false discovery test across all eight places.` : "Not robust: a change this size could be chance."}`;
   // chart
   const el = $("pl-d-chart"), w = el.clientWidth || 640, h = 300, m = { t: 20, r: 16, b: 28, l: 48 };
   const svg = d3.select(el).attr("viewBox", `0 0 ${w} ${h}`);
@@ -150,8 +149,8 @@ function renderDetail() {
   const x = d3.scaleLinear().domain([D.start, D.end]).range([m.l, w - m.r]);
   const y = d3.scaleLinear().domain(d3.extent(all, (d) => d[1])).nice().range([h - m.b, m.t]);
   svg.append("rect").attr("class", "pl-window").attr("x", x(st.start)).attr("width", x(st.end) - x(st.start)).attr("y", m.t).attr("height", h - m.b - m.t);
-  svg.append("g").attr("class", "pl-axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(8).tickFormat(d3.format("d")).tickSizeOuter(0));
-  svg.append("g").attr("class", "pl-axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSizeOuter(0));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(8).tickFormat(d3.format("d")).tickSizeOuter(0));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSizeOuter(0));
   if (t) {
     const xm = d3.mean(r.ys), ym = t.intercept + t.slope * xm;
     const band = [st.start, st.end].flatMap((yr) => [[yr, ym + t.upper * (yr - xm)]]).concat([st.end, st.start].map((yr) => [yr, ym + t.lower * (yr - xm)]));
@@ -169,7 +168,7 @@ function renderDetail() {
     svg.append("line").attr("class", "pl-shift").attr("x1", xc).attr("x2", xc).attr("y1", m.t).attr("y2", h - m.b);
     svg.append("text").attr("class", "pl-shift-label").attr("x", xc + 5).attr("y", m.t + 12).text(`shift after ${r.c.lastBefore}`);
   }
-  if (!reduce) {
+  if (!calm.matches) {
     const L = line.node().getTotalLength();
     line.attr("stroke-dasharray", L).attr("stroke-dashoffset", L).transition().duration(1400).ease(d3.easeCubicOut).attr("stroke-dashoffset", 0);
   }
@@ -182,7 +181,7 @@ function renderDetail() {
     ["p-value, persistence-corrected", t.p < 0.001 ? "< 0.001" : t.p.toFixed(3)],
     ["Robust after FDR (8 places, q = 0.10)", r.robust ? "Yes" : "No"],
     ["Largest shift (Pettitt)", r.c ? `after ${r.c.lastBefore}, ${fmt(r.c.after - r.c.before)} ${r.unit}${r.c.p < 0.05 ? "" : " (not significant)"}` : "–"],
-    ["Effective number of years", `${t.nEff.toFixed(0)} of ${t.n}`],
+    ["Effective number of years", effectiveYears(t)],
   ] : [];
   $("pl-d-stats").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   const ds = ATLAS[st.par];
@@ -190,7 +189,7 @@ function renderDetail() {
   if (ds) {
     const b = [r.p.lon - 3, r.p.lat - 3, r.p.lon + 3, r.p.lat + 3].map((v) => v.toFixed(1)).join(",");
     const y0 = Math.max(st.start, ds === "gpcp" ? 1979 : 1900), y1 = Math.min(st.end, 2025);
-    atlas.href = `index.html#d=${ds}&s=${st.season}&y=${y0}-${y1}&p=b${b}`;
+    atlas.href = `atlas.html#d=${ds}&s=${st.season}&y=${y0}-${y1}&p=b${b}`;
     atlas.hidden = false;
   } else atlas.hidden = true;
 }
@@ -199,7 +198,7 @@ function renderSummary() {
   const n = results.filter((r) => r.robust).length, up = results.filter((r) => r.robust && per10(r) > 0).length;
   const top = [...results].filter((r) => r.t).sort((a, b) => Math.abs(per10(b)) - Math.abs(per10(a)))[0];
   const P = D.params[st.par];
-  $("pl-summary").innerHTML = `${P.name}, ${SEASONS[st.season][0].toLowerCase()}, ${st.start}–${st.end}: <b>${n} of 8</b> places show a robust trend (${up} rising, ${n - up} falling). The fastest change is in <b>${top.p.name}</b> at <b>${fmt(per10(top))} ${top.unit}</b> per decade.`;
+  $("pl-summary").innerHTML = `From ${st.start} to ${st.end}, <b>${n} of 8</b> places show a robust trend in ${P.name.toLowerCase()}${st.season === "annual" ? "" : ` for ${SEASONS[st.season][0]}`}${n ? `: ${up} rising, ${n - up} falling` : ""}. The fastest change is in <b>${top.p.name}</b> at <b>${fmt(per10(top))} ${top.unit}</b> per decade.`;
 }
 
 function download() {
@@ -224,9 +223,9 @@ function renderAll(cards = true) {
 function seg(host, items, value, onPick) {
   host.replaceChildren(...items.map(([k, label]) => {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = label; b.className = k === value ? "on" : "";
+    b.type = "button"; b.className = "seg-opt"; b.textContent = label;
     b.setAttribute("aria-pressed", k === value);
-    b.addEventListener("click", () => { host.querySelectorAll("button").forEach((x) => { x.className = ""; x.setAttribute("aria-pressed", false); }); b.className = "on"; b.setAttribute("aria-pressed", true); onPick(k); });
+    b.addEventListener("click", () => { host.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); onPick(k); });
     return b;
   }));
 }
@@ -253,6 +252,7 @@ async function boot() {
   $("pl-download").addEventListener("click", download);
   $("pl-retrieved").textContent = new Date(D.retrieved).toUTCString().slice(5, 16);
   renderAll();
+  addEventListener("themechange", () => renderAll());
   let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { renderMap(); renderRank(); renderDetail(); }, 150); });
 }
 

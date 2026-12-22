@@ -2,90 +2,143 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Point lab · Drift</title>
-  <meta name="description" content="Trend tests on NASA POWER (MERRA-2) records at eight places: temperature, rainfall, humidity and wind, 1984–2024.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%232166ac'/%3E%3Cpath d='M2 16a14 14 0 0 0 28 0z' fill='%23b2182b'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght,CRSV,SHRP@300..700,0,0..40&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="extras.css">
-  <script src="vendor/d3.min.js"></script>
-  <script src="vendor/topojson.min.js"></script>
-  <script type="module" src="js/page.js"></script>
+  <title>Point lab: four variables at eight places | Drift</title>
+  <meta name="description" content="Compare how temperature, rainfall, humidity and wind are changing at eight very different places, from NASA POWER monthly records and with the same tests as the atlas.">
+  <!-- shell:head -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#eef3f5" data-auto>
+  <link rel="canonical" href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/points.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Drift">
+  <meta property="og:title" content="Point lab: four variables at eight places | Drift">
+  <meta property="og:description" content="Compare how temperature, rainfall, humidity and wind are changing at eight very different places, from NASA POWER monthly records and with the same tests as the atlas.">
+  <meta property="og:url" content="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/points.html">
+  <meta property="og:image" content="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A globe of NASA temperature tiles, half in the 1900s and half today, behind the word Drift.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="fonts/special-gothic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/special-gothic-expanded.woff2" as="font" type="font/woff2" crossorigin>
+  <style>@view-transition { navigation: auto; } @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }</style>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <!-- /shell:head -->
+  <link rel="stylesheet" href="css/atlas.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <script src="vendor/d3.min.js" defer></script>
+  <script src="vendor/topojson.min.js" defer></script>
+  <script type="module" src="js/site.js"></script>
   <script type="module" src="js/points.js"></script>
 </head>
-<body class="content-page">
+<body class="lab">
+  <!-- shell:header -->
   <a class="skip" href="#main">Skip to the content</a>
-  <canvas class="cosmos" id="cosmos" aria-hidden="true"></canvas>
-  <canvas class="cosmos cosmos-front" id="cosmos-front" aria-hidden="true"></canvas>
   <header class="bar">
-    <a class="mark" href="index.html" aria-label="Drift home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M3 16a13 13 0 0 0 26 0"/><path d="M6 10c6 3 14-3 20 0M5 22c6-3 16 3 22 0" class="mark-wave"/></svg>
-      <span>Drift</span>
-    </a>
-    <nav class="bar-links" aria-label="Pages"><a href="index.html#atlas">Atlas</a><a href="index.html#cases">Cases</a><a href="points.html" aria-current="page">Point lab</a><a href="learn.html">Field guide</a><a href="about.html">About</a><a href="slides.html">Slides</a></nav>
-    <button class="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z"/></svg>
+    <a class="brand" href="index.html" translate="no">DRIFT</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="menu" id="menu" aria-label="Main">
+      <a href="atlas.html">Atlas</a>
+      <a href="index.html#cases">Case files</a>
+      <a href="points.html" aria-current="page">Point lab</a>
+      <a href="learn.html">Field guide</a>
+      <a href="about.html">About</a>
+    </nav>
+    <button class="icon-btn theme-toggle" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="half" d="M12 4a8 8 0 0 1 0 16z"/></svg>
     </button>
-    <span class="progress" id="progress" aria-hidden="true"></span>
+    <span class="thread" aria-hidden="true"></span>
   </header>
-  <main class="page" id="main">
-    <section class="page-hero">
-      <p class="kicker reveal in">Point lab · NASA POWER</p>
-      <h1 class="reveal in" style="--i:1">Eight places.<br><em class="grad">Four variables.</em></h1>
-      <p class="lede reveal in" style="--i:2">NASA POWER serves MERRA-2 reanalysis and satellite-derived records for any point on Earth. Compare how temperature, rainfall, humidity and wind are changing at eight very different places, with the same trend tests as the atlas.</p>
-      <div class="pl-controls reveal in" style="--i:3">
-        <div class="pl-ctrl"><span>Variable</span><div class="pl-seg" id="pl-var"></div></div>
-        <div class="pl-ctrl"><span>Season</span><div class="pl-seg" id="pl-season"></div></div>
-        <div class="pl-ctrl"><span>Years</span><div class="pl-years"><select id="pl-start" aria-label="First year"></select><span aria-hidden="true">to</span><select id="pl-end" aria-label="Last year"></select></div></div>
+  <!-- /shell:header -->
+
+  <main id="main">
+    <section class="page-head wrap">
+      <h1>Eight places, four variables</h1>
+      <p class="lede">The atlas maps temperature and rain. NASA POWER adds humidity and wind for any point on Earth, so here are eight very different places, tested the same way.</p>
+    </section>
+
+    <form class="controls wrap" id="pl-controls" aria-label="What to compare">
+      <div class="ctrl"><span class="ctrl-label" id="pl-l-var">Variable</span><div class="seg" id="pl-var" role="group" aria-labelledby="pl-l-var"></div></div>
+      <div class="ctrl"><span class="ctrl-label" id="pl-l-season">Season</span><div class="seg" id="pl-season" role="group" aria-labelledby="pl-l-season"></div></div>
+      <div class="ctrl"><span class="ctrl-label">Years</span><div class="years"><select class="pick-btn" id="pl-start" name="start" aria-label="First year"></select><span aria-hidden="true">to</span><select class="pick-btn" id="pl-end" name="end" aria-label="Last year"></select></div></div>
+    </form>
+    <p class="pl-summary wrap" id="pl-summary" aria-live="polite">Loading NASA POWER records…</p>
+
+    <ol class="pl-cards wrap" id="pl-cards" aria-label="The eight places"></ol>
+
+    <section class="pl-detail wrap" id="pl-detail" aria-labelledby="pl-d-name">
+      <div class="pl-main">
+        <h2 id="pl-d-name">–</h2>
+        <p class="place-coords" id="pl-d-coords"></p>
+        <p class="place-verdict" id="pl-d-verdict"></p>
+        <svg class="pl-chart" id="pl-d-chart" role="img" aria-label="Yearly values with the trend line, its 95% range and any change point"></svg>
+        <p class="fine">The shaded part is the years you chose. A dashed line marks the largest shift, when the Pettitt test finds one.</p>
       </div>
-      <p class="pl-summary reveal in" id="pl-summary" aria-live="polite" style="--i:4">Loading NASA POWER records…</p>
-    </section>
-    <section class="page-section">
-      <h2 class="reveal">Every place at a glance</h2>
-      <p class="sub reveal">Each line is one value per year. The straight line is Sen's slope; colour means the trend survives the false discovery test across all eight places. Click a card to look closer.</p>
-      <ol class="pl-cards" id="pl-cards"></ol>
-    </section>
-    <section class="page-section pl-detail-wrap" id="pl-detail">
-      <div class="pl-detail">
-        <div class="pl-detail-main">
-          <p class="kicker">Selected place</p>
-          <h2 id="pl-d-name">–</h2>
-          <p class="pl-coords" id="pl-d-coords"></p>
-          <p class="pl-d-verdict" id="pl-d-verdict"></p>
-          <svg class="pl-chart" id="pl-d-chart" role="img" aria-label="Yearly values with the trend line, its 95% band and any change point"></svg>
-          <p class="fig-note">Shaded: the years you chose. Dashed line: the most likely change point, shown when the Pettitt test finds one.</p>
-        </div>
-        <aside class="pl-detail-side">
-          <dl class="place-stats" id="pl-d-stats"></dl>
-          <div class="pl-actions"><button type="button" class="cta-ghost" id="pl-download">Download CSV</button><a class="cta-ghost" id="pl-d-atlas" href="index.html">Open this place in the atlas</a></div>
-        </aside>
+      <div>
+        <dl class="place-stats" id="pl-d-stats"></dl>
+        <div class="place-actions"><a class="btn small" id="pl-d-atlas" href="atlas.html">Open in the atlas</a><button type="button" class="btn quiet small" id="pl-download">Download CSV</button></div>
       </div>
     </section>
-    <section class="page-section">
+
+    <section class="block wrap" aria-labelledby="pl-t-rank">
+      <h2 id="pl-t-rank">Side by side</h2>
       <div class="pl-two">
-        <figure class="pl-fig reveal"><h3>Where they are</h3><p class="fig-note">Pins are coloured by the trend. Grey means no robust trend.</p><svg id="pl-map" class="pl-mapsvg" role="img" aria-label="World map with the eight places"></svg></figure>
-        <figure class="pl-fig reveal" style="--i:1"><h3>Ranked by rate of change</h3><p class="fig-note">Bars are Sen's slope per decade; thin lines are the 95% range.</p><svg id="pl-rank" class="pl-ranksvg" role="img" aria-label="Places ranked by trend per decade"></svg></figure>
+        <figure><h3>Ranked by rate</h3><p class="note">Bars show Sen’s slope per decade. Thin lines show the 95% range.</p><svg id="pl-rank" role="img" aria-label="Places ranked by trend per decade"></svg></figure>
+        <figure><h3>Where they are</h3><p class="note">Squares are coloured by the trend. Grey means no robust trend.</p><svg id="pl-map" role="img" aria-label="World map with the eight places"></svg></figure>
       </div>
     </section>
-    <section class="page-section">
-      <h2 class="reveal">About this data</h2>
-      <div class="cards">
-        <article class="card reveal"><span class="tag">NASA data</span><h3>NASA POWER</h3><p>Prediction Of Worldwide Energy Resources, NASA Langley Research Center. Monthly point values from MERRA-2 and POWER sources, v2.10. <a href="https://power.larc.nasa.gov/">power.larc.nasa.gov</a></p></article>
-        <article class="card reveal" style="--i:1"><span class="tag">Model</span><h3>MERRA-2</h3><p>NASA GMAO's Modern-Era Retrospective analysis for Research and Applications, one of the global models named in the challenge brief.</p></article>
-        <article class="card reveal" style="--i:2"><span class="tag">Method</span><h3>Same tests as the atlas</h3><p>Day-weighted yearly and seasonal means (every month required), Sen's slope, Mann–Kendall with Hamed–Rao correction, Benjamini–Hochberg across the eight places, Pettitt change points.</p></article>
+
+    <section class="block wrap" aria-labelledby="pl-t-data">
+      <h2 id="pl-t-data">About this data</h2>
+      <div class="prose-cols">
+        <div><h3>NASA POWER</h3><p>Prediction Of Worldwide Energy Resources, from NASA Langley Research Center. These are monthly point values, version 2.10. <a href="https://power.larc.nasa.gov/">Visit NASA POWER</a></p></div>
+        <div><h3>MERRA-2</h3><p>The model behind these records: NASA GMAO’s Modern-Era Retrospective analysis for Research and Applications. It blends observations into one consistent picture of the atmosphere.</p></div>
+        <div><h3>The same tests as the atlas</h3><p>Day-weighted yearly and seasonal means that need every month, Sen’s slope, a Mann–Kendall test with the Hamed–Rao correction, Benjamini–Hochberg across the eight places, and Pettitt change points.</p></div>
       </div>
-      <p class="fine" style="margin-top:18px">Retrieved from the NASA POWER monthly point API on <span id="pl-retrieved"></span>. Each point is a model grid cell, not a weather station or a regional average.</p>
+      <p class="fine">Retrieved from the NASA POWER monthly point API on <span id="pl-retrieved"></span>. Each point is a model grid cell, not a weather station or a regional average.</p>
     </section>
   </main>
+
+  <!-- shell:footer -->
   <footer class="foot">
-    <div class="foot-grid">
-      <div><p class="foot-mark">Drift</p><p>An Earth trend atlas built for the NASA Space Apps Challenge 2026, "Be an Earth System Trend Detective".</p></div>
-      <nav aria-label="Pages"><a href="index.html">Atlas</a><a href="index.html#cases">Case files</a><a href="points.html">Point lab</a><a href="learn.html">Field guide</a><a href="about.html">About</a><a href="slides.html">Demo slides</a><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas">Source on GitHub</a></nav>
-      <p class="fine">Data: NASA GISS GISTEMP v4 and GPCP v2.3. Not endorsed by NASA.</p>
+    <div class="foot-in">
+      <div>
+        <p class="foot-word" translate="no">DRIFT</p>
+        <p>An open atlas of how Earth’s climate is changing, computed in your browser from NASA records.</p>
+      </div>
+      <nav aria-label="Explore">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="atlas.html">Atlas</a></li>
+          <li><a href="index.html#cases">Case files</a></li>
+          <li><a href="points.html">Point lab</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Understand">
+        <h2>Understand</h2>
+        <ul>
+          <li><a href="learn.html">Field guide</a></li>
+          <li><a href="atlas.html#method">How a trend is tested</a></li>
+          <li><a href="about.html#data">Data and credits</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Project">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="about.html">About Drift</a></li>
+          <li><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas">Source code</a></li>
+          <li><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas/issues/new">Report a problem</a></li>
+        </ul>
+      </nav>
+      <p class="foot-note fine">Data: NASA GISS GISTEMP v4, GPCP v2.3 and NASA POWER. Drift is an independent project and is not endorsed by NASA. It uses no cookies, accounts or trackers.</p>
     </div>
   </footer>
+  <!-- /shell:footer -->
 </body>
 </html>
