@@ -14,3 +14,5 @@
     dispatchEvent(new Event("themechange"));
   };
 })();
+// Glide to links inside a page, but only once the page itself has opened in the right place.
+addEventListener("load", () => setTimeout(() => document.documentElement.classList.add("settled"), 400));

@@ -207,3 +207,10 @@ td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .home .bar.over { background: none; }
 .home .bar.over .thread { opacity: 0; }
 .thread { transition: opacity .3s linear; }
+
+/* Arriving at the globe from another page: blue behind the change, so nothing flashes pale. */
+::view-transition { background: #053061; }
+::view-transition-old(blue) { animation: .12s ease-out .18s both leave; }
+::view-transition-old(bar) { animation-delay: .18s; }
+:root:has(:target)::view-transition { background: var(--ground); }
+#cases { scroll-margin-top: -20px; } /* no strip of the story above it */
