@@ -10,18 +10,20 @@ const NICE = [0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20
 
 /** Pick a step so that ±5 classes cover the 98th percentile of |values|. */
 export function niceStep(values, weights) {
-  const pairs = [];
+  // Weigh how much each step would cover. No sorting: this can be 250,000 values.
+  const covers = new Float64Array(NICE.length);
+  let total = 0;
   for (let i = 0; i < values.length; i++) {
-    const v = values[i];
-    if (v === v) pairs.push([Math.abs(v), weights ? weights[i] : 1]);
+    const v = Math.abs(values[i]) / 5;
+    if (!(v === v)) continue;
+    const w = weights ? weights[i] : 1;
+    let k = 0;
+    while (k < NICE.length - 1 && NICE[k] < v) k++;
+    covers[k] += w; total += w;
   }
-  if (!pairs.length) return 0.1;
-  pairs.sort((a, b) => a[0] - b[0]);
-  const total = pairs.reduce((s, p) => s + p[1], 0);
-  let acc = 0, q = pairs[pairs.length - 1][0];
-  for (const [v, w] of pairs) { acc += w; if (acc >= 0.98 * total) { q = v; break; } }
-  const raw = q / 5;
-  return NICE.find((s) => s >= raw) ?? NICE[NICE.length - 1];
+  if (!total) return 0.1;
+  let sum = 0;
+  return NICE[covers.findIndex((w) => (sum += w) >= 0.98 * total)] ?? NICE[NICE.length - 1];
 }
 
 export function makeScale(name, step) {
