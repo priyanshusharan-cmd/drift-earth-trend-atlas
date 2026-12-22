@@ -23,6 +23,23 @@ One set of tiles stays on screen from the first second to the last. Each scene m
 
 After the story the page becomes an ordinary document: case files, method, data.
 
+## The other pages
+
+Every page makes the same journey as the home page. It opens on the coldest colour of the scale and ends on the hottest, where the wordmark melts. The part you read or work in stays pale, or dark in the dark theme.
+
+Each opening has a headline, a short introduction and one figure made from the data:
+
+| Page | Its opening |
+|---|---|
+| Atlas | The controls and the written answer |
+| Point lab | A tile for each of 41 years at eight places. Point at one to read it. |
+| Field guide | The years since 1900 as bars. Shuffle them and the trend is gone, because a trend is about order. |
+| About | The four questions, each drawn from the whole record |
+| Film | The film |
+| Not found | A melted 404 on the hottest colour |
+
+The classes `.cold` and `.hot` in `base.css` carry these colours. Any control placed inside takes them on by itself.
+
 ## Words
 
 - One idea per scene: a headline of ten words or fewer, then two or three short sentences.
@@ -36,7 +53,7 @@ After the story the page becomes an ordinary document: case files, method, data.
 - **Hold, then move.** Each scene holds still while its words are read. Tiles travel only between scenes, while one text leaves and the next arrives.
 - **One wave.** Tiles start at slightly different moments, ordered by longitude, latitude or year, so a change crosses the screen in the direction the sentence points.
 - **One curve.** Interface motion uses `cubic-bezier(.22, 1, .36, 1)` at 160 ms for feedback, 320 ms for state changes and 700 ms for arrivals.
-- **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
+- **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The blue opening stays in place from one page to the next and changes its height. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
 - **Figures play once.** Charts and the field guide drawings animate the first time they are seen, then stay still unless someone changes them.
 - **Words hold still.** Text that changes, such as a place name or a year, sits in a box with a fixed size, so nothing beside it moves.
 - **Smooth first.** Motion runs at the refresh rate of the screen, up to 120 frames a second. When a computer falls behind, the picture gets a little softer instead of slower, and sharpens again once there is room.
@@ -45,7 +62,7 @@ After the story the page becomes an ordinary document: case files, method, data.
 
 ## Colour
 
-Temperature uses ColorBrewer RdBu and precipitation uses BrBG, both with 11 classes. The home page background takes its colours from RdBu. Elsewhere the interface uses only deep blue, white and cool greys, so red always means "warming" or "rising".
+Temperature uses ColorBrewer RdBu and precipitation uses BrBG, both with 11 classes. The home page background takes its colours from RdBu. Elsewhere the interface uses only deep blue, white and cool greys, so red in a figure always means "warming" or "rising". The one exception is the end of each page, which is the end of the scale.
 
 ## Type
 
