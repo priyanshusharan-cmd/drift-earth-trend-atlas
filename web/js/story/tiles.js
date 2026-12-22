@@ -136,7 +136,7 @@ void main(){
   O*=1.-ball*min(.5,.34/max(length(O),.1)); // the same hairline seam at any size
 
   P+=O;
-  if((back>.5)!=far) al=0.;
+  if(back<1.5&&(back>.5)!=far) al=0.; // 0: the near side, 1: the far side, 2: both
   gl_Position=al<.004?vec4(2.,2.,2.,1.):vec4(P.x/res.x*2.-1.,1.-P.y/res.y*2.,0.,1.);
 
   vec3 decade=mix(vec3(.76,.87,.93),heat(when.x),when.y);
@@ -257,7 +257,9 @@ void main(){ vec2 o=turn(radians(p.zw),rot), r=seam(turn(radians(p.xy),rot),o.x)
     gl.uniform2f(u.res, f.w, f.h); gl.uniform2fv(u.rot, rot);
     gl.uniform3fv(u.G0, f.globe); gl.uniform3fv(u.F, f.flat); gl.uniform3fv(u.G1, f.end); gl.uniform4fv(u.R, f.chart); gl.uniform4fv(u.B, f.stripes);
     gl.uniform1i(u.wake, WAKE); gl.uniform1i(u.dec, DECADES); gl.uniform3fv(u["ramp[0]"], ramp);
-    for (const back of [1, 0]) { gl.uniform1f(u.back, back); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N); }
+    // Far tiles only show while the planet is opening or closing. Resting scenes need one pass.
+    const passes = (s > 0 && s < 1) || (s > 3 && s < 4) ? [1, 0] : s >= 1 && s <= 3 ? [2] : [0];
+    for (const back of passes) { gl.uniform1f(u.back, back); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N); }
 
     const shore = (t, G, al, ink) => {
       if (al <= 0.01) return;

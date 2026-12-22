@@ -2,6 +2,7 @@
 // from 0 (first scene) to 5 (last), and everything on the stage is drawn from
 // that number. See docs/design.md.
 
+import { createPace } from "./story/pace.js";
 import { calm } from "./site.js";
 import { makeScale } from "./palette.js";
 import { createSearch } from "./search.js";
@@ -23,7 +24,8 @@ const GROUND = ["#053061", "#0d4580", "#dfe8ec", "#dfe8ec", "#04213f", "#4e0418"
 const DARK_TEXT = [false, false, true, true, false, false];
 const LAST = scenes.length - 1, INTRO = 2600;
 
-let D = null, tiles = null, gl = null, box = {}, tops = [], cap2 = 2;
+let D = null, tiles = null, gl = null, box = {}, tops = [];
+const pace = createPace();
 let y = scrollY, x = 0, hold = 0, time = 0, intro = 0, born = 0, spinSpeed = 1;
 let pointer = null, movedAt = -1e9, turned = 0, drag = null, look = null, lit = -1, over = null, playing = 0;
 
@@ -57,7 +59,7 @@ function above(words, top, w, y, r) {
 
 function layout() {
   const w = innerWidth, h = stage.clientHeight, view = $("scene-now").querySelector(".copy").offsetHeight, top = bar.offsetHeight;
-  const side = sideways.matches, narrow = w < 820 && !side, tall = h > w, H = view - top, dpr = Math.min(devicePixelRatio || 1, cap2);
+  const side = sideways.matches, narrow = w < 820 && !side, tall = h > w, H = view - top;
   tops = scenes.map((el) => el.offsetTop + story.offsetTop);
   const band = $("scene-stripes").querySelector(".band").offsetHeight;
   // The map takes the room its own words and labels leave free.
@@ -70,7 +72,7 @@ function layout() {
   const now = wordsOf(scenes[1]);
   when.textContent = shown;
   box = {
-    w, h, view, narrow, side, top, dpr, end: story.offsetTop + story.offsetHeight,
+    w, h, view, narrow, side, top, end: story.offsetTop + story.offsetHeight,
     first: narrow ? above(then, top, w, top + H * 0.3, Math.min(w * 0.42, H * 0.27)) : clearOf(then, side ? [w * 0.74, top + H * 0.49, H * 0.46] : tall ? [w * 0.5, top + H * 0.43, Math.min(H * 0.29, w * 0.42)] : [w * 0.585, top + H * 0.56, Math.min(H * 0.41, w * 0.25)], w),
     second: narrow ? above(now, top, w, top + H * 0.32, Math.min(w * 0.46, H * 0.3)) : clearOf(now, side ? [w * 0.74, top + H * 0.49, H * 0.46] : tall ? [w * 0.54, top + H * 0.43, Math.min(H * 0.31, w * 0.43)] : [w * 0.69, top + H * 0.49, Math.min(H * 0.46, w * 0.28)], w),
     flat: side ? [w * 0.72, top + H * 0.48, mapScale] : [w * 0.5, top + 84 + mapScale * 1.32, mapScale],
@@ -83,8 +85,12 @@ function layout() {
   // Everything that reads the globe between frames needs these before the next one is drawn.
   box.globe = lerp(box.first, box.second, smooth(0, 1, clamp(x)));
   box.rot = rot;
-  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  resize();
   drawAxes();
+}
+function resize() {
+  box.dpr = pace.density(box.w, box.h);
+  canvas.width = Math.round(box.w * box.dpr); canvas.height = Math.round(box.h * box.dpr);
   painted = "";
 }
 
@@ -185,9 +191,10 @@ function frame() {
     globe: box.globe, flat: box.flat, chart: box.chart, stripes: box.stripes, end: box.last, lit, pick: over?.year ?? -1,
   };
   const key = [x.toFixed(4), hold.toFixed(3), intro.toFixed(3), spin && !calm.matches ? time.toFixed(3) : lon.toFixed(2), tilt.toFixed(2), lit, f.pick, canvas.width].join();
-  if (key === painted && !(pointer || performance.now() - movedAt < 3500)) return;
+  if (key === painted && !(pointer || performance.now() - movedAt < 3500)) return false;
   painted = key;
   tiles.draw(f);
+  return true;
 }
 
 function placeCallouts() {
@@ -211,6 +218,7 @@ function tileUnder(p) {
 }
 
 let read = null;
+const hovers = matchMedia("(hover: hover)"), readout = document.querySelector("#scene-then .readout");
 function readTile() {
   const p = pointer && performance.now() - movedAt < 9000 ? pointer : null;
   const c = tileUnder(p), firstScene = x < 0.12;
@@ -231,9 +239,15 @@ function readTile() {
     $("y-note").textContent = over ? "against the 1951–1980 average" : "the warmest year so far, against the 1951–1980 average";
   }
   // Beside the pointer on the map and on the last globe.
-  const tip = $("tip"), show = c >= 0 && x > 1.5 && !drag?.moved, v = show ? value(c) : NaN;
-  const nextLit = show ? c : look && x > 4.5 ? look.cell : -1;
-  if (nextLit !== lit) {
+  // In a window with no room for the read-out, the first planet uses it too.
+  const tip = $("tip"), first = firstScene && hovers.matches && !readout.offsetHeight, show = c >= 0 && (x > 1.5 || first) && !drag?.moved, v = show ? value(c) : NaN;
+  const nextLit = show && !first ? c : look && x > 4.5 ? look.cell : -1;
+  if (first && show) {
+    $("t-name").textContent = nameOf(c);
+    $("t-value").textContent = `1900–09: ${$("r-then").textContent}`;
+    $("t-note").textContent = `2016–25: ${$("r-now").textContent}`;
+    lit = -1;
+  } else if (nextLit !== lit) {
     lit = nextLit;
     if (show) {
       $("t-name").textContent = nameOf(c);
@@ -260,11 +274,12 @@ function hand() {
 }
 
 // ---------------------------------------------------------------- the loop
-let last = performance.now(), onStage = true, slow = 0;
+let last = performance.now(), onStage = true, drew = false;
 function tick(now) {
   requestAnimationFrame(tick);
-  const dt = Math.min(64, now - last); last = now;
+  const gap = now - last, dt = Math.min(64, gap); last = now;
   if (!onStage) return;
+  if (pace.tick(gap, drew)) resize(); // redrawn below, in this same frame
   if (playing) {
     playing = Math.min(1, playing + dt / 900);
     scrollBy({ top: (dt / 1000) * box.view * 0.5 * playing, behavior: "instant" });
@@ -282,10 +297,7 @@ function tick(now) {
   setCopy();
   readTile();
   tiles.stir(dt / 1000, x < 3.3 || x > 4.7 ? hand() : null, box.w, box.h, Math.min(box.w, box.h) * (x > 1.2 ? 0.1 : 0.17));
-  frame();
-  // Drop the resolution, never the frame rate.
-  slow = slow * 0.95 + (dt > 24 ? 0.05 : 0);
-  if (slow > 0.6 && cap2 > 1) { cap2 -= 0.5; slow = 0; layout(); }
+  drew = frame();
 }
 
 function play(on) {
@@ -390,6 +402,7 @@ async function boot() {
   for (const at of [0, 1.5, 2.5, 3.5, 4.5, 5]) { x = at; intro = 1; frame(); }
   [x, intro] = real;
   painted = "";
+  pace.start();
   requestAnimationFrame(tick);
   document.fonts?.ready.then(() => { layout(); placeCallouts(); });
 }

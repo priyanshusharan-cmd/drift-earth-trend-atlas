@@ -38,6 +38,8 @@ After the story the page becomes an ordinary document: case files, method, data.
 - **One curve.** Interface motion uses `cubic-bezier(.22, 1, .36, 1)` at 160 ms for feedback, 320 ms for state changes and 700 ms for arrivals.
 - **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
 - **Figures play once.** Charts and the field guide drawings animate the first time they are seen, then stay still unless someone changes them.
+- **Words hold still.** Text that changes, such as a place name or a year, sits in a box with a fixed size, so nothing beside it moves.
+- **Smooth first.** Motion runs at the refresh rate of the screen, up to 120 frames a second. When a computer falls behind, the picture gets a little softer instead of slower, and sharpens again once there is room.
 - **Every window shape.** The opening planet measures the words beside it and takes the largest spot that touches none of them. A phone on its side gets words on the left and the picture on the right. Turning or resizing keeps your place in the story.
 - **Reduced motion.** Scenes change without travel, nothing plays by itself, and every control still works.
 
