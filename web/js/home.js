@@ -14,9 +14,8 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const signed = (v, d = 2) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-const story = $("story"), stage = $("stage"), canvas = $("tiles"), word = $("word"), bar = document.querySelector(".bar"), themeColor = document.querySelector('meta[name="theme-color"]');
+const story = $("story"), stage = $("stage"), canvas = $("tiles"), word = $("word"), floor = stage.querySelector(".floor"), bar = document.querySelector(".bar"), themeColor = document.querySelector('meta[name="theme-color"]');
 const scenes = [...story.querySelectorAll(".scene")], chapters = [...document.querySelectorAll(".chapters a")];
 
 // Background and text colour of each scene, taken from the temperature scale.
@@ -32,56 +31,47 @@ let pointer = null, movedAt = -1e9, turned = 0, drag = null, look = null, lit = 
 // ------------------------------------------------------------------- layout
 const sideways = matchMedia("(max-height: 500px) and (orientation: landscape)"); // a phone on its side; same rule in home.css
 
-/** Where the words of a scene sit once it is on screen: [left, top, right, bottom]. */
-function wordsOf(scene) {
-  const left = scene.querySelector(".copy").getBoundingClientRect().left, range = document.createRange();
-  return [...scene.querySelectorAll(".say > *, .readout")].filter((el) => el.offsetHeight).map((el) => {
-    range.selectNodeContents(el);
-    // The second headline changes as it counts, so it reserves its full width.
-    const right = el.matches("h2") ? el.offsetLeft + el.offsetWidth : range.getBoundingClientRect().right - left;
-    return [el.offsetLeft, el.offsetTop, right, el.offsetTop + el.offsetHeight];
-  });
-}
-/** The largest planet, closest to its ideal spot, that touches none of the words. */
-function clearOf(words, [cx, cy, r], w) {
-  const free = (px, size) => px + size < w - 12 && words.every(([l, t, rt, b]) => Math.hypot(Math.max(l - px, 0, px - rt), Math.max(t - cy, 0, cy - b)) > size + 16);
-  for (let size = r; size > r * 0.5; size *= 0.97) {
-    for (let d = 0; d < w * 0.2; d += 6) for (const px of [cx + d, cx - d]) if (free(px, size)) return [px, cy, size];
-  }
-  return [cx, cy, r];
+/** The caption is as tall as its tallest scene, so its lines start at the same height in all six. */
+function caption() {
+  story.style.setProperty("--cap", "0px");
+  const cap = Math.max(...scenes.map((el) => el.querySelector(".say").offsetHeight));
+  story.style.setProperty("--cap", `${cap}px`);
+  return cap;
 }
 
-/** An upright phone: the planet fills the room between the header and the headline. */
-function above(words, top, w, y, r) {
-  const size = Math.min(r, (words[0][1] - top) / 2 - 10);
-  return [w * 0.5, Math.min(y, words[0][1] - 14 - size), size];
+/** The big word runs from margin to margin, unless that would fill a short window. */
+function fitWord(w, room) {
+  if (!word.offsetHeight) return 0;
+  const range = document.createRange(), gutter = parseFloat(getComputedStyle($("era")).left);
+  word.style.fontVariationSettings = '"YEAR" 1979'; word.style.fontSize = "100px";
+  range.selectNodeContents(word);
+  const size = Math.min(((w - 2 * gutter) / range.getBoundingClientRect().width) * 100, (room * 0.5) / 0.77);
+  word.style.fontSize = `${size}px`;
+  painted = "";
+  return size * 0.77;
 }
 
 function layout() {
-  const w = innerWidth, h = stage.clientHeight, view = $("scene-now").querySelector(".copy").offsetHeight, top = bar.offsetHeight;
-  const side = sideways.matches, narrow = w < 820 && !side, tall = h > w, H = view - top;
+  const w = innerWidth, h = stage.clientHeight, view = scenes[0].querySelector(".copy").offsetHeight, top = bar.offsetHeight;
+  const side = sideways.matches, narrow = w < 700 && !side, cap = caption(), rot = box?.rot ?? null;
   tops = scenes.map((el) => el.offsetTop + story.offsetTop);
-  const band = $("scene-stripes").querySelector(".band").offsetHeight;
-  // The map takes the room its own words and labels leave free.
-  const room = view - top - 84 - 48 - 44 - $("scene-map").querySelector(".say").offsetHeight;
-  const rot = box?.rot ?? null;
-  const mapScale = side ? Math.min(w * 0.5 / 5.41, H * 0.86 / 2.64) : narrow ? Math.min(room, H * 0.44) / 2.64 : Math.min(w * 0.9 / 5.41, room / 2.64);
-  // The second headline counts through the decades: leave room for its longest wording.
-  const when = $("when"), shown = when.textContent, then = wordsOf(scenes[0]);
-  when.textContent = "the last ten years";
-  const now = wordsOf(scenes[1]);
-  when.textContent = shown;
+  // The picture gets everything the caption leaves: [left, top, width, height].
+  const [px, py, pw, ph] = side ? [w * 0.46, top, w * 0.54, view - top] : [0, top, w, view - cap - top], mid = px + pw / 2;
+  const tall = fitWord(w, ph);
+  // The first planet rises from behind the caption, over the lower part of the word.
+  const rise = tall ? word.offsetTop + tall * 0.62 : py + ph * 0.06, room = py + ph - rise, r1 = Math.min(room / 1.62, pw * 0.44), r2 = Math.min((ph - (narrow ? 34 : 0)) * 0.46, pw * 0.44);
+  const small = narrow && ph < 300, [above, below] = side || small ? [12, 12] : [76, 48], fits = (ph - above - below) / 2.64, mapScale = narrow ? Math.min(fits, 150) : Math.min(fits, (pw * 0.92) / 5.41);
+  const chart = narrow ? [Math.max(w * 0.17, 66), py + 40, w * 0.95 - Math.max(w * 0.17, 66), ph - 40 - 62] : side ? [px + pw * 0.15, py + 26, pw * 0.76, ph - 26 - 56] : [mid - Math.min(pw * 0.36, 520), py + 40, Math.min(pw * 0.72, 1040), ph - 40 - 46];
+  $("callouts").hidden = small; // no room for labels on the smallest phones
+  const date = narrow ? 34 : 0, r3 = Math.min(ph * 1.25, pw * 0.78);
   box = {
     w, h, view, narrow, side, top, end: story.offsetTop + story.offsetHeight,
-    first: narrow ? above(then, top, w, top + H * 0.3, Math.min(w * 0.42, H * 0.27)) : clearOf(then, side ? [w * 0.74, top + H * 0.49, H * 0.46] : tall ? [w * 0.5, top + H * 0.43, Math.min(H * 0.29, w * 0.42)] : [w * 0.585, top + H * 0.56, Math.min(H * 0.41, w * 0.25)], w),
-    second: narrow ? above(now, top, w, top + H * 0.32, Math.min(w * 0.46, H * 0.3)) : clearOf(now, side ? [w * 0.74, top + H * 0.49, H * 0.46] : tall ? [w * 0.54, top + H * 0.43, Math.min(H * 0.31, w * 0.43)] : [w * 0.69, top + H * 0.49, Math.min(H * 0.46, w * 0.28)], w),
-    flat: side ? [w * 0.72, top + H * 0.48, mapScale] : [w * 0.5, top + 84 + mapScale * 1.32, mapScale],
-    chart: side ? [w * 0.53, top + H * 0.09, w * 0.42, H * 0.7] : narrow ? [w * 0.17, top + H * 0.05, w * 0.76, H * 0.46] : [w * 0.45, top + H * 0.07, w * 0.5, H * 0.82],
-    stripes: [0, top, w, view - top - band + 1],
-    last: side ? [w * 0.77, view * 1.12, Math.min(view * 0.9, w * 0.42)] : narrow ? [w * 0.5, view * 1.02, w * 0.78] : [w * 0.66, view * 1.12, Math.min(view * 0.9, w * 0.56)],
+    first: [mid, rise + clamp(room / 2, r1, r1 * 1.15), r1],
+    second: [mid, py + (ph + date) * 0.5, r2],
+    flat: [mid, py + above + fits * 1.32, mapScale],
+    chart, stripes: [px, py, pw, ph + 1],
+    last: [mid, py + ph * 0.16 + r3, r3],
   };
-  // The big word takes the height the headline leaves free.
-  word.style.fontSize = narrow || side || tall ? "" : `${Math.min(w * 0.232, h * 0.46, (then[0][1] - word.offsetTop - 14) / 0.84)}px`;
   // Everything that reads the globe between frames needs these before the next one is drawn.
   box.globe = lerp(box.first, box.second, smooth(0, 1, clamp(x)));
   box.rot = rot;
@@ -98,7 +88,7 @@ function drawAxes() {
   const [cx, cy, cw, ch] = box.chart, base = cy + ch, X = (v) => cx + ((v + 0.3) / 1.6) * cw;
   const tick = (left, topPx, text, cls = "") => `<span class="${cls}" style="left:${left}px;top:${topPx}px">${text}</span>`;
   $("axes").innerHTML = (box.narrow || box.side ? tick(cx + cw / 2, base + 40, "°C per decade") : "") + [0, 0.4, 0.8, 1.2].map((v) => `<i style="left:${X(v)}px;top:${cy}px;height:${ch}px;opacity:${v ? 0.18 : 0.8}"></i>${tick(X(v), base + 18, v ? (v === 1.2 && !box.narrow && !box.side ? "+1.2 °C per decade" : `+${v}`) : "0")}`).join("")
-    + [[D.facts.global, 0, 180, "Planet"], [D.facts.arctic, 0, 24, "Arctic"]].map(([v, a, b, name]) => `<i class="mean" style="left:${X(v)}px;top:${cy + (a / 180) * ch - 6}px;height:${((b - a) / 180) * ch + 6}px"></i><span class="mean" style="left:${X(v)}px;top:${cy - 18}px">${name} ${signed(v)}</span>`).join("")
+    + [[D.facts.global, 0, 180, "Planet"], [D.facts.arctic, 0, 24, "Arctic"]].map(([v, a, b, name]) => `<i class="mean" style="left:${X(v)}px;top:${cy + (a / 180) * ch - 6}px;height:${((b - a) / 180) * ch + 6}px"></i><span class="mean" style="left:${X(v) + (box.narrow ? (v > 0.5 ? 10 : -10) : 0)}px;top:${cy - 18}px">${name} ${signed(v)}</span>`).join("")
     + [60, 30, 0, -30, -60].map((l) => tick(cx - 8, cy + ((90 - l) / 180) * ch, l ? `${Math.abs(l)}°${l > 0 ? "N" : "S"}` : "Equator", "lat")).join("");
 }
 
@@ -124,28 +114,25 @@ function scrollFor(at, paused) {
 
 let shownScene = -1, shownDecade = -1, tone = "";
 function setCopy() {
-  const now = Math.round(x);
-  scenes.forEach((el, i) => {
-    const d = x - i;
-    el.classList.toggle("on", d > -0.3 && d < 0.14);
-  });
+  const now = Math.round(x), d = x - now, dark = DARK_TEXT[now];
+  // Each part of the line fills while its scene is on screen.
+  chapters.forEach((a, i) => a.style.setProperty("--p", i < now ? 1 : i > now ? 0 : (d < 0 ? 0.3 * (d + 0.5) : d > 0 ? 0.85 + 0.3 * d : 0.15 + 0.7 * hold).toFixed(3)));
   if (now !== shownScene) {
     shownScene = now;
+    scenes.forEach((el, i) => el.classList.toggle("on", i === now));
     chapters.forEach((a, i) => (i === now ? a.setAttribute("aria-current", "step") : a.removeAttribute("aria-current")));
   }
-  const i = Math.min(LAST - 1, Math.floor(x)), from = hex(GROUND[i]), to = hex(GROUND[i + 1]);
-  const ground = `rgb(${lerp(from, to, smooth(0.15, 0.75, x - i)).map(Math.round)})`, dark = DARK_TEXT[Math.round(x)];
+  // Words and ground change together, halfway between two scenes. The stylesheet does the fading.
   // Solid as soon as the last scene starts to slide under it, so the links stay readable.
-  const past = y > box.end - box.view + 4, next = past ? "past" : ground + dark;
+  const past = y > box.end - box.view + 4, next = `${past}${now}`;
+  if (next === tone) return;
+  tone = next;
   bar.classList.toggle("over", !past);
-  if (next !== tone) {
-    tone = next;
-    stage.style.background = ground;
-    if (past) bar.style.removeProperty("--bar-ink");
-    else bar.style.setProperty("--bar-ink", dark ? "#04213f" : "#f3f8fa");
-    themeColor.content = past ? GROUND[0] : ground;
-    story.classList.toggle("ink-dark", dark);
-  }
+  if (past) bar.style.removeProperty("--bar-ink");
+  else bar.style.setProperty("--bar-ink", dark ? "#04213f" : "#f3f8fa");
+  for (const el of [stage, floor]) el.style.backgroundColor = GROUND[now];
+  themeColor.content = past ? GROUND[0] : GROUND[now];
+  story.classList.toggle("ink-dark", dark);
 }
 
 /** The decade shown on the globe: 0 = 1900–09 … 12 = 2016–25. */
@@ -155,7 +142,7 @@ function setDecade(era) {
   if (k === shownDecade) return;
   shownDecade = k;
   const d = D.decades[k], last = k === 12;
-  $("when").textContent = last ? "the last ten years" : `the ${d.from}s`;
+  $("when").textContent = last ? "2016–25" : `the ${d.from}s`;
   $("share").textContent = `${Math.round(d.warmer * 100)}%`;
   $("era").textContent = `${d.from}–${String(d.to).slice(2)}`;
   $("era").style.fontVariationSettings = `"YEAR" ${1979 + k * 3}`;
@@ -172,9 +159,9 @@ function frame() {
   if (x < 1.05) {
     const melt = Math.max(clamp(x * 1.15), 1 - smooth(0.1, 0.9, intro));
     word.style.fontVariationSettings = `"YEAR" ${Math.round(1979 + 71 * melt)}`;
-    word.style.opacity = 1 - smooth(0.3, 0.8, x);
+    word.style.opacity = 1 - smooth(0.15, 0.5, x);
   } else word.style.opacity = 0;
-  $("era").style.opacity = smooth(0.55, 0.95, x) * (1 - smooth(1.06, 1.3, x));
+  $("era").style.opacity = smooth(0.55, 0.85, x) * (1 - smooth(1.06, 1.3, x));
   $("callouts").style.opacity = smooth(1.86, 2, x) * (1 - smooth(2.02, 2.14, x));
   $("axes").style.opacity = smooth(2.86, 3, x) * (1 - smooth(3.02, 3.14, x));
 
@@ -203,6 +190,9 @@ function placeCallouts() {
   for (const el of $("callouts").children) {
     const [px, py] = equalEarth(+el.dataset.lon, +el.dataset.lat);
     el.style.transform = `translate3d(${(cx + px * k).toFixed(1)}px,${(cy - py * k).toFixed(1)}px,0)`;
+    // On a phone the map slides past, so keep the label itself on screen.
+    const label = el.firstElementChild, x0 = cx + px * k, wide = label.offsetWidth;
+    label.style.left = box.narrow && x0 > 0 && x0 < box.w ? `${Math.min(0, box.w - 10 - wide - x0).toFixed(1)}px` : "";
   }
 }
 
@@ -213,7 +203,7 @@ const nameOf = (c) => cap(D.names[D.name[c]]);
 const coords = ([lon, lat]) => `${Math.abs(lat)}°${lat < 0 ? "S" : "N"}, ${Math.abs(lon)}°${lon < 0 ? "W" : "E"}`;
 
 function tileUnder(p) {
-  if (!p || !box.rot) return -1;
+  if (!p || !box.rot || (box.side ? p[0] < box.stripes[0] : p[1] > box.stripes[1] + box.stripes[3])) return -1;
   const at = x < 1.1 ? fromGlobe(p, box.globe, box.rot) : Math.abs(x - 2) < 0.06 ? fromMap(p, box.flat) : x > 4.92 ? fromGlobe(p, box.last, box.rot) : null;
   return at ? cellAt(at) : -1;
 }
@@ -224,7 +214,7 @@ function readTile() {
   const p = pointer && performance.now() - movedAt < 9000 ? pointer : null;
   const c = tileUnder(p), firstScene = x < 0.12;
   over = null;
-  if (Math.abs(x - 4) < 0.04 && p && p[1] > box.top && p[1] < box.top + box.stripes[3]) over = { year: clamp(Math.floor((p[0] / box.w) * D.series.length), 0, D.series.length - 1) };
+  if (Math.abs(x - 4) < 0.04 && p && p[0] > box.stripes[0] && p[1] > box.top && p[1] < box.top + box.stripes[3]) over = { year: clamp(Math.floor(((p[0] - box.stripes[0]) / box.stripes[2]) * D.series.length), 0, D.series.length - 1) };
   const key = `${firstScene ? "a" : "b"}${c}|${over?.year ?? ""}|${Math.round(x)}`;
   if (key !== read) {
     read = key;
@@ -237,7 +227,7 @@ function readTile() {
     const i = over ? over.year : D.facts.warmest.year - D.firstYear;
     $("y-year").textContent = D.firstYear + i;
     $("y-value").textContent = `${signed(D.series[i])} °C`;
-    $("y-note").textContent = over ? "against the 1951–1980 average" : "the warmest year so far, against the 1951–1980 average";
+    $("y-note").textContent = over && i !== D.facts.warmest.year - D.firstYear ? "Against the 1951–1980 average" : "The warmest year so far";
   }
   // Beside the pointer on the map and on the last globe.
   // In a window with no room for the read-out, the first planet uses it too.

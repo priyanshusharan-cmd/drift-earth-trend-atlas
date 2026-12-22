@@ -62,6 +62,7 @@
       <div class="stage" id="stage">
         <p class="word" id="word" aria-hidden="true">DRIFT</p>
         <canvas id="tiles" role="img" aria-label="NASA temperature records drawn as 16,200 tiles. They form a globe of the 1900s, warm decade by decade, open into a map of trends, sort themselves by latitude, stack into one stripe per year and close into a globe again."></canvas>
+        <div class="floor" aria-hidden="true"></div>
         <p class="era" id="era" aria-hidden="true">1900–09</p>
         <div class="axes" id="axes" aria-hidden="true"></div>
         <div class="callouts" id="callouts" aria-hidden="true">
@@ -73,89 +74,86 @@
 
       <div class="scenes">
         <section class="scene on" id="scene-then">
-          <div class="copy">
-            <div class="say">
-              <h1>Where is Earth changing, and how fast?</h1>
+          <div class="track"><div class="copy"><div class="say">
+            <h1>Where is Earth changing, and how fast?</h1>
+            <div class="tell">
               <p>This is the planet in the 1900s, drawn from NASA’s temperature record. Move across it to see the same places today.</p>
               <div class="btns">
                 <a class="btn" href="atlas.html">Open the atlas</a>
                 <button class="btn quiet" type="button" data-play="Play the story"><span>Play the story</span></button>
               </div>
             </div>
-            <div class="readout" aria-hidden="true">
-              <p id="r-name">The whole planet</p>
+            <div class="data readout" aria-hidden="true">
+              <p class="data-name" id="r-name">The whole planet</p>
               <dl>
                 <div><dt>1900–09</dt><dd id="r-then">−0.3 °C</dd></div>
                 <div><dt>2016–25</dt><dd id="r-now">+1.0 °C</dd></div>
               </dl>
               <p class="note">Compared with 1951–1980</p>
             </div>
-          </div>
+          </div></div></div>
         </section>
 
         <section class="scene" id="scene-now">
-          <div class="copy">
-            <div class="say">
-              <h2><span class="sr">In the 1900s, 15% of the planet was warmer than average. In the last ten years, 99% was.</span><span aria-hidden="true">In <span id="when">the 1900s</span>, <span class="big" id="share">15%</span> of the planet was warmer than average.</span></h2>
-              <p>Each place is compared with its own 1951–1980 average. Places that had no measurements yet shrink to dots and are left out.</p>
-              <div class="decades" id="decades" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="track"><div class="copy"><div class="say">
+            <h2><span class="sr">In the 1900s, 15% of the planet was above average. In the last ten years, 99% was.</span><span class="count" aria-hidden="true"><span>In <span id="when">the 1900s</span>,</span> <span><span id="share">15%</span> of the planet</span> <span>was above average.</span></span></h2>
+            <div class="tell"><p>Each place is compared with its own 1951–1980 average temperature. Places with no measurements yet are left out.</p></div>
+            <div class="data" aria-hidden="true">
+              <div class="decades" id="decades"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <p class="ends"><span>1900s</span><span>Today</span></p>
             </div>
-          </div>
+          </div></div></div>
         </section>
 
         <section class="scene" id="scene-map">
-          <div class="copy">
-            <div class="say wide">
-              <h2>How fast? About 0.22&nbsp;°C every decade.</h2>
-              <div>
-                <p>Each tile now shows its own rate of change since 1981. Strong colour means the change passed a significance test. Pale tiles could still be chance.</p>
-                <div class="scale" aria-label="Colour scale, degrees Celsius per decade" role="img">
-                  <div class="scale-ramp"><i style="background:#053061"></i><i style="background:#2166ac"></i><i style="background:#4393c3"></i><i style="background:#92c5de"></i><i style="background:#d1e5f0"></i><i style="background:#f7f7f7"></i><i style="background:#fddbc7"></i><i style="background:#f4a582"></i><i style="background:#d6604d"></i><i style="background:#b2182b"></i><i style="background:#67001f"></i></div>
-                  <div class="scale-ticks"><span style="left:4.5%">−1</span><span style="left:50%">0</span><span style="left:95.5%">+1</span></div>
-                  <p class="scale-unit">°C per decade</p>
-                </div>
-              </div>
+          <div class="track"><div class="copy"><div class="say">
+            <h2>How fast?<br>About 0.22&nbsp;°C every&nbsp;decade.</h2>
+            <div class="tell"><p>Each tile shows its own rate since 1981. Strong colours passed a significance test. Pale ones could still be chance.</p></div>
+            <div class="data scale" aria-label="Colour scale, degrees Celsius per decade" role="img">
+              <div class="scale-ramp"><i style="background:#053061"></i><i style="background:#2166ac"></i><i style="background:#4393c3"></i><i style="background:#92c5de"></i><i style="background:#d1e5f0"></i><i style="background:#f7f7f7"></i><i style="background:#fddbc7"></i><i style="background:#f4a582"></i><i style="background:#d6604d"></i><i style="background:#b2182b"></i><i style="background:#67001f"></i></div>
+              <p class="ends"><span>−1</span><span>°C per decade</span><span>+1</span></p>
             </div>
-          </div>
+          </div></div></div>
         </section>
 
         <section class="scene" id="scene-north">
-          <div class="copy">
-            <div class="say">
-              <h2>The further north, the faster.</h2>
-              <p>Every tile slides to its latitude and its rate. North of 66° the average is 0.70&nbsp;°C per decade, more than three times the pace of the planet as a whole.</p>
+          <div class="track"><div class="copy"><div class="say">
+            <h2>The further north, the faster.</h2>
+            <div class="tell"><p>Every tile slides to its latitude and its rate. North of 66°, warming is more than three times as fast as the planet as a whole.</p></div>
+            <div class="data">
+              <dl>
+                <div><dt>Arctic, per decade</dt><dd>+0.70&nbsp;°C</dd></div>
+                <div><dt>Planet, per decade</dt><dd>+0.22&nbsp;°C</dd></div>
+              </dl>
             </div>
-          </div>
+          </div></div></div>
         </section>
 
         <section class="scene" id="scene-stripes">
-          <div class="copy">
-            <div class="band">
-              <p class="year"><b id="y-year">2024</b><span id="y-value">+1.29 °C</span><small id="y-note">the warmest year so far, against the 1951–1980 average</small></p>
-              <div>
-                <h2>One stripe for every year since 1900.</h2>
-                <p>Blue years ran cooler than the 1951–1980 average, red years warmer. Move across to read one.</p>
-              </div>
+          <div class="track"><div class="copy"><div class="say">
+            <h2>One stripe for every year since 1900.</h2>
+            <div class="tell"><p>Blue years ran cooler than the 1951–1980 average, red years warmer. Move across to read one.</p></div>
+            <div class="data year">
+              <p><b id="y-year">2024</b><span id="y-value">+1.29 °C</span></p>
+              <p class="note" id="y-note">The warmest year so far</p>
             </div>
-          </div>
+          </div></div></div>
         </section>
 
         <section class="scene" id="scene-place">
-          <div class="copy">
-            <div class="say">
-              <h2>Now look up your place.</h2>
-              <p>Search, or press any tile on the globe. The atlas opens there with its full record.</p>
-              <div class="find" id="find" role="search">
-                <label class="sr" for="find-input">Find a place</label>
-                <div class="find-box">
-                  <input id="find-input" name="place" type="text" placeholder="Country, city or coordinates…" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list">
-                  <button class="find-here" type="button" aria-label="Use my location" title="Use my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
-                </div>
-                <ul class="find-list" id="find-list" role="listbox" aria-label="Places" hidden></ul>
-                <p class="find-note" role="status"></p>
+          <div class="track"><div class="copy"><div class="say">
+            <h2>Now look up your place.</h2>
+            <div class="tell"><p>Search, or press any tile on the globe. The atlas opens there with its full record.</p></div>
+            <div class="data find" id="find" role="search">
+              <label class="sr" for="find-input">Find a place</label>
+              <div class="find-box">
+                <input id="find-input" name="place" type="text" placeholder="Country, city or coordinates…" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list">
+                <button class="find-here" type="button" aria-label="Use my location" title="Use my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
               </div>
+              <ul class="find-list" id="find-list" role="listbox" aria-label="Places" hidden></ul>
+              <p class="find-note" role="status"></p>
             </div>
-          </div>
+          </div></div></div>
         </section>
       </div>
 

@@ -16,10 +16,10 @@ test("the committed story data matches the NASA grids", () => {
 
 test("the home page quotes the computed numbers", () => {
   const { facts, decades } = story;
-  says(`In the 1900s, ${pct(decades[0].warmer)} of the planet was warmer than average.`, "first decade");
+  says(`In the 1900s, ${pct(decades[0].warmer)} of the planet was above average.`, "first decade");
   says(`In the last ten years, ${pct(decades.at(-1).warmer)} was.`, "latest decade");
   says(`About ${per(facts.global)} °C every decade`, "global rate");
-  says(`the average is ${per(facts.arctic)} °C per decade`, "Arctic rate");
+  says(`Arctic, per decade +${per(facts.arctic)} °C`, "Arctic rate");
   assert.ok(facts.arctic / facts.global > 3, "more than three times the pace of the planet");
   says(`With ${facts.tested.toLocaleString("en")} tests at once`, "tests");
   says(`one in ten of the ${facts.robust.toLocaleString("en")} tiles`, "robust tiles");
