@@ -8,7 +8,8 @@
     "dev": "python3 scripts/serve.py 4173",
     "test": "node --test tests/*.test.mjs",
     "data": ".venv/bin/python scripts/build_data.py && npm run story",
-    "story": "node scripts/build_story.mjs"
+    "story": "node scripts/build_story.mjs",
+    "shell": "node scripts/sync_shell.mjs"
   },
   "homepage": "https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/",
   "author": "Priyanshu Sharan",

@@ -1,0 +1,66 @@
+# How Drift is designed
+
+This page records the decisions behind the site, so that a change to one part still fits the rest.
+
+## The idea
+
+The site is made of the data. The 16,200 tiles of NASA's 2° temperature grid are the picture, the animation and the layout unit. Nothing on screen is stock, and no motion is there only to decorate.
+
+The home page travels once along the temperature scale, from its coldest colour to its hottest. The atlas is where people work, so there the interface stays quiet and colour belongs to the data.
+
+## The story on the home page
+
+One set of tiles stays on screen from the first second to the last. Each scene makes one point, and each transition is the answer to the sentence before it.
+
+| Scene | What it says | What the tiles do | Where the words sit |
+|---|---|---|---|
+| 1 | Where is Earth changing, and how fast? | A globe of the 1900s. The pointer flips tiles over to today and reads out both values. | Lower left, globe on the right |
+| 2 | 15% of the planet ran warmer than average. Then 99% did. | The globe steps through thirteen decades as you scroll. | Lower left, the numbers change in place |
+| 3 | How fast? About 0.2 °C every decade. | The globe unfolds. Tiles change from "how warm" to "how fast". | Under the map, with the legend |
+| 4 | The further north, the faster. | Each tile slides to its own latitude and rate. | Left, chart on the right |
+| 5 | One stripe for every year since 1900. | Tiles stack into 126 years. | A solid band below the stripes |
+| 6 | Now look up your place. | The stripes roll back into a globe that can be searched and clicked. | Left, globe on the right |
+
+After the story the page becomes an ordinary document: case files, method, data.
+
+## Words
+
+- One idea per scene: a headline of ten words or fewer, then two or three short sentences.
+- Every number is computed by `scripts/build_story.mjs` with the same code the atlas uses, and `tests/story.test.mjs` checks it.
+- Headings carry their own weight. No labels above headings, no section numbers, no slogans.
+- Buttons say what happens: "Open the atlas", "Download CSV".
+
+## Motion
+
+- **Scroll is the clock.** The story is drawn from one number, so it runs backwards as well as forwards and never gets out of step.
+- **Hold, then move.** Each scene holds still while its words are read. Tiles travel only between scenes, while one text leaves and the next arrives.
+- **One wave.** Tiles start at slightly different moments, ordered by longitude, latitude or year, so a change crosses the screen in the direction the sentence points.
+- **One curve.** Interface motion uses `cubic-bezier(.22, 1, .36, 1)` at 160 ms for feedback, 320 ms for state changes and 700 ms for arrivals.
+- **Across pages.** Choosing a place on the last globe opens the atlas on the same place, and the map unfolds from there. The thin band of climate stripes under the header fills from 1900 to 2025 as you read any page.
+- **Figures play once.** Charts and the field guide drawings animate the first time they are seen, then stay still unless someone changes them.
+- **Reduced motion.** Scenes change without travel, nothing plays by itself, and every control still works.
+
+## Colour
+
+Temperature uses ColorBrewer RdBu and precipitation uses BrBG, both with 11 classes. The home page background takes its colours from RdBu. Elsewhere the interface uses only deep blue, white and cool greys, so red always means "warming" or "rising".
+
+## Type
+
+| Face | Use |
+|---|---|
+| Climate Crisis | The wordmark and large years. Its letters melt along with Arctic sea ice records. |
+| Special Gothic Expanded One | Headings |
+| Special Gothic | Text, controls and charts |
+
+All three are open licence (SIL OFL) and served from the site itself.
+
+## Shape and spacing
+
+Corners are square because the tiles are. Lists and tables use hairlines instead of boxes. Spacing follows a 4 px scale with more space above a heading than below it. Text lines stay under 70 characters.
+
+## Quality bar
+
+- Works with keyboard, touch and screen readers, in light and dark themes.
+- Text contrast of at least 4.5:1.
+- Without WebGL or JavaScript the home page is still a readable article with a picture.
+- No accounts, cookies, trackers or third-party requests.
