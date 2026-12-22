@@ -1,14 +1,19 @@
+// The atlas: computes a trend for every grid cell in web workers, draws the
+// result, and keeps the whole view in the address bar so it can be shared.
+
 import { loadCatalog, loadWorld, loadMeta, loadCube, cubeUrl, cellSeries, grid } from "./data.js";
-import { trend, pettitt, regionalSeries, fdrThreshold } from "./stats.js";
+import { trend, pettitt, effectiveYears, regionalSeries, fdrThreshold } from "./stats.js";
 import { niceStep, makeScale, mix } from "./palette.js";
 import { createMap, boxPolygon } from "./map.js";
 import { seriesChart, zonalChart, timeline, fmt } from "./chart.js";
 import { areaShares, zonalProfile, hotspots, areaFraction } from "./findings.js";
 import { createGazetteer } from "./places.js";
+import { createSearch, loadPlaces } from "./search.js";
 import { enhanceSelect, enhanceSegmented } from "./picker.js";
 import { renderExplainer } from "./explain.js";
-import { createCosmos } from "./cosmos.js";
-import { renderStripes, renderTicker } from "./stripes.js";
+import { renderStripes } from "./stripes.js";
+import { showCases } from "./cases.js";
+import { calm } from "./site.js";
 
 const d3 = globalThis.d3;
 const topojson = globalThis.topojson;
@@ -21,8 +26,8 @@ const REL_MIN_MEAN = 0.1; // mm/day below which a relative trend is meaningless
 const app = {
   catalog: null, meta: null, g: null, cube: null, field: null,
   display: null, scale: null, threshold: 0, clusters: [], names: new Map(),
-  state: { ds: null, season: "annual", start: null, end: null, units: "abs", robustOnly: true, sel: { type: "globe" }, mode: "trend", year: null },
-  unfold: 0, stageU: 0, counts: {},
+  state: { ds: null, season: "annual", start: null, end: null, units: "abs", robustOnly: true, sel: { type: "globe" }, mode: "trend", year: null, view: null },
+  counts: {}, cities: null, arrived: false,
   job: 0,
 };
 
@@ -37,30 +42,8 @@ function mapTheme() {
     select: cssVar("--select"), halo: cssVar("--halo"),
   };
 }
-function initTheme() {
-  const root = document.documentElement;
-  let saved = null;
-  try { saved = localStorage.getItem("drift-theme"); } catch { /* storage unavailable */ }
-  if (saved) root.dataset.theme = saved;
-  document.querySelector(".theme-toggle").addEventListener("click", () => {
-    const dark = root.dataset.theme
-      ? root.dataset.theme === "dark"
-      : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.dataset.theme = dark ? "light" : "dark";
-    try { localStorage.setItem("drift-theme", root.dataset.theme); } catch { /* ignore */ }
-    applyTheme();
-  });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
-}
-function isDark() {
-  const t = document.documentElement.dataset.theme;
-  return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-}
 function applyTheme() {
-  app.cosmos?.setTheme(isDark());
-  const t = mapTheme();
-  app.globe?.setTheme(t);
-  app.flat?.setTheme(t);
+  app.map?.setTheme(mapTheme());
   if (app.field) render();
 }
 
@@ -78,6 +61,10 @@ function readHash() {
   if (sel?.startsWith("c")) s.sel = { type: "cell", cell: +sel.slice(1) };
   const b = sel?.match(/^b(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/);
   if (b) s.sel = { type: "box", box: b.slice(1).map(Number) };
+  if (sel?.startsWith("n")) s.sel = { type: "country", name: sel.slice(1) };
+  if (/^r\d+$/.test(sel ?? "")) s.sel = { type: "cluster", peak: +sel.slice(1) };
+  if (/^\d{4}$/.test(p.get("m") ?? "")) { s.mode = "year"; s.year = +p.get("m"); }
+  if (["flat", "globe"].includes(p.get("v"))) s.view = p.get("v");
 }
 function writeHash() {
   const s = app.state;
@@ -86,6 +73,11 @@ function writeHash() {
   if (!s.robustOnly) p.set("f", "0");
   if (s.sel.type === "cell") p.set("p", `c${s.sel.cell}`);
   if (s.sel.type === "box") p.set("p", `b${s.sel.box.map((v) => v.toFixed(1)).join(",")}`);
+  if (s.sel.type === "country") p.set("p", `n${s.sel.name}`);
+  if (s.sel.type === "cluster") p.set("p", `r${s.sel.peak}`);
+  if (s.mode === "year") p.set("m", s.year);
+  if (s.view) p.set("v", s.view);
+  if (app.caseId) p.set("k", app.caseId);
   history.replaceState(null, "", `#${p}`);
 }
 
@@ -112,12 +104,12 @@ function clampWindow() {
   if (s.end - s.start + 1 < MIN_SPAN) s.end = Math.min(season.lastYear, s.start + MIN_SPAN - 1);
 }
 function bindControls() {
-  $("dataset").addEventListener("change", (e) => switchDataset(e.target.value));
+  $("dataset").addEventListener("change", (e) => switchDataset(e.target.value).catch((error) => showError(error.message)));
   $("season").addEventListener("change", async (e) => {
     app.state.season = e.target.value;
     clampWindow();
     fillYearSelects();
-    await loadSeason();
+    try { await loadSeason(); } catch (error) { showError(error.message); return; }
     compute();
   });
   $("start").addEventListener("change", (e) => { app.state.start = +e.target.value; fillYearSelects(); compute(); });
@@ -125,28 +117,40 @@ function bindControls() {
   $("robust-only").addEventListener("change", (e) => { app.state.robustOnly = e.target.checked; render(); });
   document.querySelectorAll('input[name="units"]').forEach((r) =>
     r.addEventListener("change", (e) => { app.state.units = e.target.value; render(); }));
-  $("reset-place").addEventListener("click", () => select({ type: "globe" }));
+  $("reset-place").addEventListener("click", () => { $("find-input").value = ""; select({ type: "globe" }); });
+  document.querySelectorAll('input[name="view"]').forEach((r) =>
+    r.addEventListener("change", (e) => { app.state.view = e.target.value; setView(e.target.value); writeHash(); }));
+  $("copy-link").addEventListener("click", copyLink);
+  $("retry").addEventListener("click", () => location.reload());
+  $("controls").addEventListener("submit", (e) => e.preventDefault());
   document.querySelectorAll('input[name="mode"]').forEach((r) =>
     r.addEventListener("change", (e) => setMode(e.target.value)));
   $("play").addEventListener("click", togglePlay);
   $("year").addEventListener("input", (e) => { stopPlaying(); app.state.year = +e.target.value; paintMaps(); });
+  $("year").addEventListener("change", writeHash);
   $("download").addEventListener("click", downloadSeries);
 }
 
 // ---------------------------------------------------------------- loading
 async function switchDataset(id, keep = false) {
   const s = app.state;
-  const prev = app.meta;
+  const prev = app.meta, was = app.g;
   app.meta = await loadMeta(id);
   app.g = grid(app.meta);
   s.ds = id;
   if (!app.meta.seasons[s.season]) s.season = "annual";
-  if (!keep && prev && prev.id !== id) { s.start = null; s.end = null; s.sel = { type: "globe" }; }
+  if (!keep && prev && prev.id !== id) {
+    s.start = null; s.end = null;
+    // Stay on the same place. Grids differ, so find the tile that covers it.
+    if (s.sel.type === "cell") s.sel = { type: "cell", cell: app.g.cellAt(...was.center(s.sel.cell)) };
+    if (s.sel.type === "cluster") s.sel = { type: "globe" };
+  }
+  if (s.sel.type === "cell" && !(s.sel.cell >= 0 && s.sel.cell < app.g.size)) s.sel = { type: "globe" };
   if (!app.meta.relativeUnits) s.units = "abs";
   clampWindow();
   app.names.clear();
-  app.globe.setGrid(app.meta, app.g);
-  app.flat.setGrid(app.meta, app.g);
+  app.map.setGrid(app.meta, app.g);
+  app.map.setColors(new Array(app.g.size).fill(null));
 
   $("season").replaceChildren(...Object.entries(app.meta.seasons).map(([k, v]) =>
     option(k, k === "annual" ? "Whole year" : v.label, k === s.season)));
@@ -202,9 +206,10 @@ function compute() {
       app.inFlight = false;
       app.field = field;
       app.threshold = fdrThreshold(field.p, FDR_Q);
-      const done = field.valid.reduce((n, v) => n + (v > 0), 0);
-      $("live-text").innerHTML = `<b>${done.toLocaleString("en")}</b> trends computed in your browser in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+      app.fits = new Map();
+      app.took = (performance.now() - t0) / 1000;
       render();
+      arrive();
     };
     const url = cubeUrl(meta, s.season);
     // Each worker gets its own copy of the grids only when the season changes.
@@ -222,12 +227,14 @@ function compute() {
 function showError(message) {
   $("busy").hidden = true;
   app.inFlight = false;
-  $("answer").textContent = `Drift could not compute trends: ${message}`;
+  $("answer").textContent = `The atlas could not finish: ${message.replace(/\.$/, "")}. Check your connection, then try again.`;
+  $("retry").hidden = false;
 }
 
 // ---------------------------------------------------------------- derived values
 const unitLabel = () => (app.state.units === "rel" ? "%" : app.meta.units);
-const perDecade = () => `${unitLabel()} per decade`;
+/** Follows a number: "0.22 °C per decade", but "3% per decade". */
+const perDecade = () => (app.state.units === "rel" ? "% per decade" : ` ${app.meta.units} per decade`);
 const robust = (c) => app.field.p[c] <= app.threshold;
 // Enough decimals that small trends (e.g. 0.004 mm/day) are not shown as zero.
 const dg = (v) => {
@@ -288,8 +295,8 @@ function selectionSeries() {
     values = cellSeries(meta, cube, s.season, s.sel.cell).values;
   } else {
     cells = s.sel.type === "box" ? cellsInBox(s.sel.box)
-      : s.sel.type === "cluster" ? s.sel.cells
-      : d3.range(g.size);
+      : s.sel.type === "globe" ? d3.range(g.size)
+      : s.sel.cells;
     values = Array.from(regionalSeries(cube, years.length, cells, meta.lat, g.nLon, meta.fill, meta.scale));
   }
   return { years, values, cells };
@@ -300,30 +307,25 @@ function toDisplay(values, windowMean) {
   return values.map((v) => ((v - windowMean) / windowMean) * 100);
 }
 
-// ---------------------------------------------------------------- reveal
-// Sections animate in once as they enter the viewport; charts inside them
-// replay their entrance only when they change while on screen.
+// ---------------------------------------------------------------- arrivals
+// Charts play their entrance the first time they are seen, and again when
+// they change while on screen.
 const seen = new WeakSet();
 const onScreen = new WeakSet();
-function animateIfSeen(el) {
-  return !reduceMotion() && seen.has(el) && onScreen.has(el);
-}
+const animateIfSeen = (el) => !calm.matches && seen.has(el) && onScreen.has(el);
 function setupReveals() {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const el = e.target;
       if (e.isIntersecting) onScreen.add(el); else onScreen.delete(el);
-      if (!e.isIntersecting || seen.has(el)) continue;
+      if (!e.isIntersecting || seen.has(el) || !app.field) continue;
       seen.add(el);
-      el.classList.add("in");
-      if (!app.field) continue;
-      // First appearance: play the chart entrances.
       if (el.id === "zonal" || el.id === "hotspots") renderPatterns();
-      if (el.id === "explain" && app.explain) renderExplainer(el, app.explain, !reduceMotion());
-      if (el.id === "stripes") renderRecord({ animate: !reduceMotion() });
+      if (el.id === "explain" && app.explain) renderExplainer(el, app.explain, !calm.matches);
+      if (el.id === "stripes") renderRecord({ animate: !calm.matches });
     }
   }, { threshold: 0.2 });
-  document.querySelectorAll(".reveal, #zonal, #hotspots, #explain, #stripes").forEach((el) => io.observe(el));
+  for (const id of ["zonal", "hotspots", "explain", "stripes"]) io.observe($(id));
 }
 
 // ---------------------------------------------------------------- render
@@ -347,9 +349,9 @@ function render() {
   }
   app.yearScale = null;
   app.clusters = hotspots({ slope: display, p: app.field.p }, g, app.threshold);
+  resolveSelection();
   paintMaps({ fade: true });
   renderHero();
-  renderSteps();
   renderPatterns();
   renderPlace({ animate: true });
   renderTimeline();
@@ -357,12 +359,11 @@ function render() {
   writeHash();
 }
 
-/** Colour both maps for the current mode: trend per decade or a single year. */
+/** Colour the map for the current mode: trend per decade or a single year. */
 function paintMaps({ fade = false } = {}) {
   const yearMode = app.state.mode === "year";
   const colors = yearMode ? yearColors() : app.trendColors;
-  app.globe.setColors(colors, { fade });
-  app.flat.setColors(colors, { fade });
+  app.map.setColors(colors, { fade });
   renderLegend();
   renderAtlasHeading();
   $("robust-toggle").hidden = yearMode;
@@ -372,28 +373,34 @@ function paintMaps({ fade = false } = {}) {
 function renderLegend() {
   const yearMode = app.state.mode === "year";
   const sc = yearMode ? app.yearScale : app.scale;
-  const ramp = sc.ramp.map((c) => `<span style="background:${c}"></span>`).join("");
+  const ramp = sc.ramp.map((c) => `<i style="background:${c}"></i>`).join("");
   const edges = sc.edges();
   // Class edges sit at half steps, so show as many decimals as step / 2 needs.
   const digits = (String(+(sc.step / 2).toPrecision(6)).split(".")[1] ?? "").length;
   // Label every other class edge, mirrored around zero (±0.5 step, ±2.5 steps, …).
-  const ticks = edges.map((e, i) => Math.round(Math.abs(e) / sc.step - 0.5) % 2 === 0
+  // Long labels would collide in the middle, so those start one class out.
+  const first = digits > 1 ? 1 : 0;
+  const ticks = edges.map((e, i) => Math.round(Math.abs(e) / sc.step - 0.5) % 2 === first
     ? `<span style="left:${((i + 1) / sc.ramp.length) * 100}%">${fmt(e, digits)}</span>` : "").join("");
   const cap = yearMode
     ? `Departure from the ${app.state.start}–${app.state.end} mean, ${unitLabel() === "%" ? "% of mean" : unitLabel()}`
-    : `Trend, ${perDecade()}`;
-  $("legend").innerHTML = `<p class="legend-cap">${cap}</p><div class="legend-ramp">${ramp}</div><div class="legend-ticks">${ticks}</div>`;
+    : `Trend, ${unitLabel()} per decade`;
+  $("legend").innerHTML = `<p>${cap}</p><div class="scale-ramp">${ramp}</div><div class="scale-ticks">${ticks}</div>`;
+  $("legend").setAttribute("aria-label", `Colour scale. ${cap}, from ${fmt(edges[0], digits)} to ${fmt(edges[edges.length - 1], digits)}.`);
 }
 
+/** The global mean series and its fit; three parts of the page use it. */
 function globalFit() {
   const { meta, g, cube, state: s } = app;
+  const key = `${meta.id}|${s.season}|${s.start}|${s.end}`;
+  if (app.fits.has(key)) return app.fits.get(key);
   const season = meta.seasons[s.season];
   const years = d3.range(season.firstYear, season.lastYear + 1);
   const values = regionalSeries(cube, years.length, d3.range(g.size), meta.lat, g.nLon, meta.fill, meta.scale);
   const { ys, vs } = windowSlice(years, Array.from(values));
-  const mean = d3.mean(vs.filter((v) => v === v));
-  const fit = trend(ys, vs);
-  return { fit, mean, years, values };
+  const out = { fit: trend(ys, vs), mean: d3.mean(vs.filter((v) => v === v)), years, values };
+  app.fits.set(key, out);
+  return out;
 }
 
 function seasonPhrase() {
@@ -402,19 +409,20 @@ function seasonPhrase() {
 }
 
 // Numbers in the answer count from their previous value to the new one.
+/** A number whose direction the sentence already gives: "warmed by 0.22". */
+const size = (v) => fmt(v, dg(v)).replace(/^[+−]/, "");
 function counter(key, value, kind) {
-  const text = kind === "pct" ? pct(value) : fmt(value, dg(value));
+  const text = kind === "pct" ? pct(value) : size(value);
   return `<span class="num" data-key="${key}" data-kind="${kind}" data-value="${value}">${text}</span>`;
 }
 function runCounters(root) {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   root.querySelectorAll(".num").forEach((el) => {
     const { key, kind } = el.dataset;
     const to = +el.dataset.value;
     const from = app.counts[key];
     app.counts[key] = to;
-    if (reduce || from === undefined || from === to) return;
-    const format = (v) => (kind === "pct" ? pct(v) : fmt(v, dg(to)));
+    if (calm.matches || from === undefined || from === to) return;
+    const format = (v) => (kind === "pct" ? pct(v) : fmt(v, dg(to)).replace(/^[+−]/, ""));
     const t0 = performance.now();
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 700);
@@ -423,20 +431,6 @@ function runCounters(root) {
     };
     requestAnimationFrame(step);
   });
-}
-
-/** Captions shown while the globe unfolds; written from the current result. */
-function renderSteps() {
-  const { meta, state: s } = app;
-  const [a, b, c] = $("unfold-steps").children;
-  a.innerHTML = `Unfolded, every coloured cell is one trend: change in <b>${meta.name}${seasonPhrase()}</b> per decade, ${s.start}–${s.end}.`;
-  b.innerHTML = s.robustOnly
-    ? `Strong colour means the change is <b>robust</b>. Pale cells could be noise.`
-    : `Colour shows each cell's trend. Turn on fading to see which ones are robust.`;
-  const lead = app.clusters[0];
-  c.innerHTML = lead
-    ? `Fastest change: <b>${cap(clusterName(lead))}</b>. Scroll on to read any place or watch it year by year.`
-    : `Scroll on to read any place or watch it year by year.`;
 }
 
 // ---------------------------------------------------------------- year by year
@@ -480,7 +474,9 @@ function setMode(mode) {
   app.state.mode = mode;
   stopPlaying();
   if (mode === "trend") app.timelineMarker?.(null);
+  if (!app.field) return;
   paintMaps({ fade: true });
+  writeHash();
 }
 
 let playing = null;
@@ -491,7 +487,7 @@ function stopPlaying() {
   $("play").setAttribute("aria-label", "Play the years");
 }
 function togglePlay() {
-  if (playing) { stopPlaying(); return; }
+  if (playing) { stopPlaying(); writeHash(); return; }
   const s = app.state;
   if (s.year >= s.end) s.year = s.start;
   $("play").setAttribute("aria-pressed", "true");
@@ -502,7 +498,7 @@ function togglePlay() {
     if (now - last > 165) {
       last = now;
       paintMaps();
-      if (s.year >= s.end) { stopPlaying(); return; }
+      if (s.year >= s.end) { stopPlaying(); writeHash(); return; }
       s.year++;
     }
     playing = requestAnimationFrame(step);
@@ -519,9 +515,9 @@ function renderHero() {
   const parts = [];
   const span = `Between ${s.start} and ${s.end}`;
   if (fit.p < 0.05) {
-    parts.push(`${span}, Earth's ${meta.name}${seasonPhrase()} ${fit.slope > 0 ? words.rise : words.fall} by <strong>${counter("global", gSlope, "trend")} ${perDecade()}</strong> on global average.`);
+    parts.push(`${span}, Earth’s ${meta.name}${seasonPhrase()} ${fit.slope > 0 ? words.rise : words.fall} by <strong>${counter("global", Math.abs(gSlope), "size")}${perDecade()}</strong> on global average.`);
   } else {
-    parts.push(`${span}, Earth's ${meta.name}${seasonPhrase()} shows no robust global trend (${fmt(gSlope, dg(gSlope))} ${perDecade()}, p = ${fit.p.toFixed(2)}).`);
+    parts.push(`${span}, Earth’s ${meta.name}${seasonPhrase()} shows no robust global trend (${fmt(gSlope, dg(gSlope))}${perDecade()}, p = ${fit.p.toFixed(2)}).`);
   }
   if (shares) {
     parts.push(`Robust ${words.noun} covers <strong>${counter("up", shares.up, "pct")}</strong> of the surface with data, robust ${words.antiNoun} <strong>${counter("down", shares.down, "pct")}</strong>.`);
@@ -531,9 +527,12 @@ function renderHero() {
   const lead = app.clusters[0];
   if (lead) {
     const other = lead.sign > 0 ? down : up;
-    parts.push(`The strongest signal is over <strong>${clusterName(lead)}</strong> (${fmt(lead.mean, dg(lead.mean))} ${perDecade()})${other ? `, while <strong>${clusterName(other)}</strong> ${other.sign > 0 ? words.rise : words.fall}` : ""}.`);
+    parts.push(`The strongest signal is over ${clusterButton(lead)} (${fmt(lead.mean, dg(lead.mean))}${perDecade()})${other ? `, while ${clusterButton(other)} ${other.sign > 0 ? words.rise : words.fall}` : ""}.`);
   }
+  const done = app.field.valid.reduce((n, v) => n + (v > 0), 0);
+  parts.push(`<span class="took">${done.toLocaleString("en")} tiles tested here in ${app.took.toFixed(1)} s.</span>`);
   $("answer").innerHTML = parts.join(" ");
+  $("retry").hidden = true;
   runCounters($("answer"));
 
   if (shares) {
@@ -546,14 +545,20 @@ function renderHero() {
     up0.style.flexBasis = `${shares.up * 100}%`;
     down0.style.background = sc.ramp[1];
     up0.style.background = sc.ramp[sc.ramp.length - 2];
-    $("shares-caption").innerHTML =
+    $("shares-key").innerHTML =
       `<span><i style="background:${sc.ramp[1]}"></i>${cap(words.antiNoun)} <b>${pct(shares.down)}</b></span>` +
-      `<span><i style="background:${cssVar("--rule")}"></i>No robust change <b>${pct(shares.flat)}</b></span>` +
+      `<span><i style="background:var(--nodata)"></i>No robust change <b>${pct(shares.flat)}</b></span>` +
       `<span><i style="background:${sc.ramp[sc.ramp.length - 2]}"></i>${cap(words.noun)} <b>${pct(shares.up)}</b></span>`;
     bar.querySelector(".shares-bar").setAttribute("aria-label",
       `${pct(shares.up)} robust ${words.noun}, ${pct(shares.flat)} no robust change, ${pct(shares.down)} robust ${words.antiNoun}`);
   }
 }
+
+// Region names in the answer and the list can be opened on the map.
+$("answer").addEventListener("click", (e) => {
+  const k = app.clusters[e.target.closest("[data-cluster]")?.dataset.cluster];
+  if (k) selectCluster(k);
+});
 
 const pct = (v) => (v < 0.005 && v > 0 ? "<1%" : `${Math.round(v * 100)}%`);
 
@@ -563,18 +568,21 @@ function clusterName(k) {
   return k.name;
 }
 
+const clusterButton = (k) => `<button type="button" class="textlink" data-cluster="${app.clusters.indexOf(k)}">${clusterName(k)}</button>`;
+function selectCluster(k) {
+  select({ type: "cluster", peak: k.peak, cells: k.cells, name: clusterName(k), centroid: k.centroid });
+}
+
 function renderAtlasHeading() {
-  const { meta, state: s } = app;
-  if (s.mode === "year") {
-    $("atlas-title").textContent = `${meta.title}${seasonPhrase()}, ${s.year ?? s.end}`;
-    $("atlas-sub").textContent =
-      `Each cell compared with its own ${s.start}–${s.end} average. Press play to watch the years go by, or drag the slider.`;
-    return;
-  }
-  $("atlas-title").textContent = `${meta.title}${seasonPhrase()}, trend per decade`;
-  $("atlas-sub").textContent =
-    `Sen's slope for ${s.start}–${s.end} at every ${meta.resolution.split(",")[0]} cell of ${meta.product}. ` +
-    `Strong colours are robust after controlling the false discovery rate (p ≤ ${app.threshold ? app.threshold.toPrecision(2) : "—"}).`;
+  const { meta, state: s } = app, name = cap(meta.name);
+  // Word joiners keep "Jun–Aug" on one line of the heading.
+  const season = s.season === "annual" ? "" : `${meta.seasons[s.season].label.replace("–", "\u2060–\u2060")} `;
+  $("question").textContent = s.mode === "year"
+    ? `${name}, ${season}${s.year ?? s.end}`
+    : `${name}, ${season}${s.start}–${s.end}`;
+  $("map-help").textContent = s.mode === "year"
+    ? `Each tile is compared with its own ${s.start}–${s.end} average.`
+    : `Each tile is ${meta.resolution.split(",")[0]} of ${meta.product}. ${currentView() === "flat" ? "Click one to read it, or drag to outline a region." : "Drag to spin the globe, click a tile to read it."}`;
 }
 
 function renderPatterns() {
@@ -600,11 +608,11 @@ function renderPatterns() {
         <span class="sw" style="background:${app.scale.color(k.mean)}"></span>
         <span><span class="hs-name">${cap(clusterName(k))}</span>
           <span class="hs-meta">${share < 0.001 ? "Under 0.1" : (share * 100).toFixed(1)}% of Earth's surface, peaking at ${fmt(app.display[k.peak], dg(app.display[k.peak]))} near ${app.gazetteer.coords([plon, plat])}</span></span>
-        <span class="hs-val">${fmt(k.mean, dg(k.mean))}<small>${perDecade()}</small></span>
+        <span class="hs-val">${fmt(k.mean, dg(k.mean))}<small>${unitLabel()} per decade</small></span>
       </button>`;
       li.querySelector("button").addEventListener("click", () => {
-        select({ type: "cluster", cells: k.cells, name: clusterName(k), centroid: k.centroid });
-        $("atlas").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        selectCluster(k);
+        $("map-section").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" });
       });
       return li;
     }));
@@ -621,19 +629,44 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 function selectionGeometry(sel) {
   if (sel.type === "cell") return boxPolygon(app.g.bounds(sel.cell));
   if (sel.type === "box") return boxPolygon(sel.box);
-  if (sel.type === "cluster") return { type: "MultiPolygon", coordinates: sel.cells.map((c) => [app.flat.state.rings[c]]) };
+  if (sel.type === "country") return sel.outline;
+  if (sel.type === "cluster") return { type: "MultiPolygon", coordinates: sel.cells.map((c) => [app.map.state.rings[c]]) };
   return null;
 }
 
+/** Work out which tiles a named selection covers on the current grid. */
+function resolveSelection() {
+  const { g, state: s } = app;
+  let { sel } = s;
+  if (sel.type === "country") {
+    const outline = app.gazetteer.country(sel.name) ?? app.gazetteer.country(`the ${sel.name}`);
+    if (!outline) sel = { type: "globe" };
+    else {
+      const [[x0, y0], [x1, y1]] = d3.geoBounds(outline);
+      const near = ([lon, lat]) => lat >= y0 && lat <= y1 && (x0 <= x1 ? lon >= x0 && lon <= x1 : lon >= x0 || lon <= x1);
+      const centroid = d3.geoCentroid(outline);
+      const cells = d3.range(g.size).filter((c) => near(g.center(c)) && d3.geoContains(outline, g.center(c)));
+      sel = { ...sel, outline, centroid, cells: cells.length ? cells : [g.cellAt(...centroid)] };
+    }
+  }
+  if (sel.type === "cluster" && !sel.cells) {
+    const k = app.clusters.find((q) => q.cells.includes(sel.peak));
+    sel = k ? { type: "cluster", peak: sel.peak, cells: k.cells, name: clusterName(k), centroid: k.centroid } : { type: "globe" };
+  }
+  if (sel.type === "box" && !cellsInBox(sel.box).length) sel = { type: "globe" };
+  s.sel = sel;
+  app.map.setSelection(selectionGeometry(sel));
+}
+
+const centreOf = (sel) => (sel.type === "cell" ? app.g.center(sel.cell)
+  : sel.type === "box" ? [(sel.box[0] + sel.box[2]) / 2, (sel.box[1] + sel.box[3]) / 2]
+  : sel.centroid ?? null);
+
 function select(sel) {
   app.state.sel = sel;
-  const geom = selectionGeometry(sel);
-  app.flat.setSelection(geom);
-  app.globe.setSelection(geom);
-  const center = sel.type === "cell" ? app.g.center(sel.cell)
-    : sel.type === "box" ? [(sel.box[0] + sel.box[2]) / 2, (sel.box[1] + sel.box[3]) / 2]
-    : sel.type === "cluster" ? sel.centroid : null;
-  if (center && app.unfold === 0) turnGlobeTo(center);
+  resolveSelection();
+  const center = centreOf(app.state.sel);
+  if (center && currentView() === "globe") turnGlobeTo(center);
   renderPlace({ animate: true });
   writeHash();
 }
@@ -650,28 +683,27 @@ function renderPlace({ animate = false } = {}) {
   const fit = trend(ys, disp);
   const cp = pettitt(ys, disp);
 
-  let kind, name, coords = "";
+  let name, coords = "";
   if (sel.type === "cell") {
-    kind = "Grid cell";
     name = placeName(sel.cell);
     const [x0, y0, x1, y1] = g.bounds(sel.cell);
-    coords = `${app.gazetteer.coords(g.center(sel.cell))}, cell ${Math.abs(x1 - x0)}° × ${Math.abs(y1 - y0)}°`;
+    const inside = (app.cities ?? []).filter((p) => g.cellAt(p.lon, p.lat) === sel.cell).map((p) => p.name);
+    coords = `${app.gazetteer.coords(g.center(sel.cell))}, a ${Math.abs(x1 - x0)}° × ${Math.abs(y1 - y0)}° tile${inside.length ? ` that includes ${inside.join(" and ")}` : ""}`;
+  } else if (sel.type === "country") {
+    name = sel.name;
+    coords = `${series.cells.length} ${series.cells.length === 1 ? "tile" : "tiles"}, averaged by area`;
   } else if (sel.type === "box") {
-    kind = "Region you outlined";
     const [x0, y0, x1, y1] = sel.box;
     const { label, more } = describeCells(series.cells);
     name = label;
-    coords = `${app.gazetteer.coords([x0, y0])} to ${app.gazetteer.coords([x1, y1])}, ${series.cells.length} cells${more ? `, plus ${more} more ${more === 1 ? "place" : "places"}` : ""}`;
+    coords = `${app.gazetteer.coords([x0, y0])} to ${app.gazetteer.coords([x1, y1])}, ${series.cells.length} tiles${more ? `, plus ${more} more ${more === 1 ? "place" : "places"}` : ""}`;
   } else if (sel.type === "cluster") {
-    kind = "Region of robust change";
     name = sel.name;
-    coords = `${series.cells.length} connected cells`;
+    coords = `A region of robust change, ${series.cells.length} connected tiles`;
   } else {
-    kind = "Whole globe";
     name = "Global average";
-    coords = "Area-weighted mean of all cells with data";
+    coords = "Average of every tile with data, weighted by area";
   }
-  $("place-kind").textContent = kind;
   $("place-name").textContent = cap(name);
   $("place-coords").textContent = coords;
   $("reset-place").hidden = sel.type === "globe";
@@ -684,8 +716,8 @@ function renderPlace({ animate = false } = {}) {
     const sig = fit.p < 0.05;
     const dir = slope10 > 0 ? meta.words.rise : meta.words.fall;
     verdict.innerHTML = sig
-      ? `<b>${fmt(slope10, dg(slope10))} ${perDecade()}</b><br>It ${dir}, and the trend is unlikely to be noise.`
-      : `<b>${fmt(slope10, dg(slope10))} ${perDecade()}</b><br>No robust trend: a slope this size could arise by chance (p = ${fit.p.toFixed(2)}).`;
+      ? `<b>${fmt(slope10, dg(slope10))}${perDecade()}</b><br>It ${dir}, and the trend is unlikely to be noise.`
+      : `<b>${fmt(slope10, dg(slope10))}${perDecade()}</b><br>No robust trend: a slope this size could arise by chance (p = ${fit.p.toFixed(2)}).`;
   }
 
   const stripeScale = makeScale(meta.palette, niceStep(dispAll.map((v) => v - (rel ? 0 : windowMean))));
@@ -693,7 +725,7 @@ function renderPlace({ animate = false } = {}) {
     years: series.years, values: dispAll, start: s.start, end: s.end,
     fit, changePoint: cp, windowMean: rel ? 0 : windowMean, units: rel ? "% of mean" : meta.units,
     stripe: stripeScale.color,
-    animate: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animate: animate && !calm.matches,
   });
 
   const rows = [];
@@ -702,7 +734,7 @@ function renderPlace({ animate = false } = {}) {
     rows.push([`Change over ${s.end - s.start} years`, `${fmt(fit.slope * (s.end - s.start), dg(fit.slope * (s.end - s.start)))} ${unitLabel()}`]);
     rows.push(["Mann–Kendall τ", fit.tau.toFixed(2)]);
     rows.push(["p-value, persistence-corrected", fit.p < 0.001 ? "< 0.001" : fit.p.toFixed(3)]);
-    rows.push(["Effective number of years", `${Math.round(fit.nEff)} of ${fit.n}`]);
+    rows.push(["Effective number of years", effectiveYears(fit)]);
     if (rel === false && meta.relativeUnits && windowMean > REL_MIN_MEAN) {
       rows.push(["Relative trend", `${fmt((slope10 / windowMean) * 100, 1)}% per decade`]);
     }
@@ -718,12 +750,13 @@ function renderPlace({ animate = false } = {}) {
   }
   rows.push(["Years with data", `${vs.filter((v) => v === v).length} of ${ys.length}`]);
   $("place-stats").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("download").disabled = false;
   app.lastSeries = { name, years: series.years, values: series.values, fit, units: meta.units };
   app.explain = {
     years: ys, values: disp, fit, name: `${meta.name} for ${sel.type === "globe" ? "the whole globe" : cap(name)}`,
     season: seasonPhrase(), units: unitLabel(), fieldP: app.field.p, threshold: app.threshold,
   };
-  $("explain-for").textContent = `Worked through for ${sel.type === "globe" ? "the global average" : cap(name)}, ${s.start}–${s.end}. Pick another place on the map and every step updates.`;
+  $("explain-for").textContent = `These four steps use the real numbers for ${sel.type === "globe" ? "the global average" : cap(name)}, ${s.start}–${s.end}. Pick another place and they redraw.`;
   renderExplainer($("explain"), app.explain, animateIfSeen($("explain")));
 }
 
@@ -757,17 +790,11 @@ function renderRecord({ animate = false } = {}) {
   const first = years.find((_, i) => arr[i] === arr[i]);
   $("record-sub").textContent =
     `Global mean ${meta.name}${seasonPhrase()} every year from ${first} to ${years[years.length - 1]}, ` +
-    `coloured by how far it sat from the ${s.start}–${s.end} average. ${cap(meta.words.rise)} years run ${meta.palette === "temperature" ? "red" : "teal"}.`;
+    `coloured by how far it sat from the ${s.start}–${s.end} average. ${meta.palette === "temperature" ? "Warmer years run red" : "Wetter years run teal"}.`;
   renderStripes($("stripes"), $("stripes-read"), {
     years, values: arr, mean, color, start: s.start, end: s.end, units: meta.units, digits: 2,
   }, { animate: animate || animateIfSeen($("stripes")) });
 
-  const picked = [...app.clusters].sort((a, b) => b.score - a.score).slice(0, 10);
-  renderTicker($("ticker"), picked.map((k) => ({
-    label: cap(clusterName(k)),
-    value: `${fmt(k.mean, dg(k.mean))} ${perDecade()}`,
-    color: app.scale.color(k.mean),
-  })));
 }
 
 // ---------------------------------------------------------------- timeline
@@ -796,29 +823,51 @@ function renderSources() {
     <div class="source">
       <p><strong>${m.product}</strong>, ${m.institution}. ${m.title} in ${m.units}${m.baseline ? `, relative to ${m.baseline}` : ""}; ${m.resolution}.</p>
       <p>Monthly fields from ${m.firstMonth} to ${m.lastMonth}, reduced to annual and seasonal means. Seasons need every month present; annual means need at least ${m.seasons.annual.minMonths} of 12 months.</p>
-      <p class="fine">${m.citation} <a href="${m.landing}">Data source</a>.</p>
-    </div>` : `<div class="source"><p><strong>${d.product}</strong>, also available: choose ${d.name} in the question above.</p></div>`).join("");
-  $("build-info").textContent = `Data retrieved ${new Date(m.retrieved).toUTCString().replace(/:\d\d GMT/, " UTC")}. Rebuild with scripts/build_data.py to update.`;
+      <p>${m.citation} <a href="${m.landing}">Open the data source</a>.</p>
+    </div>` : "").join("");
+  $("build-info").textContent = `Data retrieved ${new Date(m.retrieved).toUTCString().replace(/:\d\d GMT/, " UTC")}.`;
 }
 
-// ---------------------------------------------------------------- globe motion
+// ---------------------------------------------------------------- map and globe
+const currentView = () => document.querySelector('input[name="view"]:checked').value;
+const phone = matchMedia("(max-width: 700px)");
+
+function setView(view, options) {
+  document.querySelector(`input[name="view"][value="${view}"]`).checked = true;
+  $("map-wrap").dataset.view = view;
+  $("tip").hidden = true;
+  app.map.resize();
+  app.map.setView(view, { center: centreOf(app.state.sel), ...options });
+  if (app.field) renderAtlasHeading();
+}
+
+/** The first result opens as a globe, then unfolds into the map. */
+function arrive() {
+  if (app.arrived) return;
+  app.arrived = true;
+  const center = centreOf(app.state.sel);
+  if (center) app.map.rotate([-center[0], -Math.max(-60, Math.min(60, center[1])), 0]);
+  if (currentView() === "flat") setTimeout(() => currentView() === "flat" && app.map.setView("flat", { duration: 1500 }), calm.matches ? 0 : 350);
+  if (app.anchor) $(app.anchor)?.scrollIntoView();
+}
+
 const IDLE_RESUME = 6000; // ms after the last touch before the globe spins again
 let lastTouch = -Infinity;
-const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function touchGlobe() { lastTouch = performance.now(); }
 
 function turnGlobeTo([lon, lat]) {
   touchGlobe();
-  const from = app.globe.state.rotation.slice();
+  const from = app.map.state.rotation.slice();
   const to = [-lon, -Math.max(-60, Math.min(60, lat)), 0];
   // Take the short way round.
   to[0] = from[0] + ((((to[0] - from[0]) % 360) + 540) % 360) - 180;
-  if (reduceMotion()) { app.globe.rotate(to); return; }
+  if (calm.matches) { app.map.rotate(to); return; }
   const interp = d3.interpolate(from, to);
   const t0 = performance.now();
   const step = (now) => {
     const t = Math.min(1, (now - t0) / 900);
-    if (app.unfold === 0) app.globe.rotate(interp(d3.easeCubicInOut(t)));
+    if (currentView() !== "globe") return;
+    app.map.rotate(interp(d3.easeCubicInOut(t)));
     touchGlobe();
     if (t < 1) requestAnimationFrame(step);
   };
@@ -826,151 +875,32 @@ function turnGlobeTo([lon, lat]) {
 }
 
 function startSpin() {
-  if (reduceMotion()) return;
-  let visible = true;
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe($("globe"));
-  let last = performance.now();
+  if (calm.matches) return;
+  let visible = true, last = performance.now();
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe($("map"));
   const tick = (now) => {
     const dt = Math.min(64, now - last);
     last = now;
-    const idle = now - lastTouch > IDLE_RESUME && app.state.sel.type === "globe";
-    if (idle && visible && app.unfold === 0 && !document.hidden && !app.globe.isBusy() && app.field) {
-      const r = app.globe.state.rotation;
-      app.globe.rotate([r[0] + dt * 0.006, r[1], 0]);
+    const idle = now - lastTouch > IDLE_RESUME && app.state.sel.type === "globe" && app.state.mode === "trend";
+    if (idle && visible && currentView() === "globe" && !document.hidden && !app.map.isBusy() && app.field) {
+      const r = app.map.state.rotation;
+      app.map.rotate([r[0] + dt * 0.006, r[1], 0]);
     }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
 
-// ---------------------------------------------------------------- scroll stage
-const smoothstep = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-/**
- * One canvas tells the story as the page scrolls, and plays backwards when
- * scrolling up. u runs 0..3: the globe leaves its hero slot for the centre
- * and grows (0..1), unfolds into the flat map while the story is pinned
- * (1..2), then glides into the atlas map's place (2..3).
- */
-function setupStage() {
-  const sky = $("sky"), slot = $("globe-slot"), story = $("story"), canvas = $("globe");
-  const pin = story.querySelector(".story-pin");
-  const steps = [...$("unfold-steps").children];
-  const bar = document.querySelector(".bar");
-  const lerpBox = (a, b, t) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * t));
-  const ease = d3.easeCubicInOut;
-  let isStatic = false, held = null, phase = { a: 0, p: 0, q: 0 };
-
-  const local = (r) => {
-    const c = canvas.getBoundingClientRect();
-    return [[r.left - c.left, r.top - c.top], [r.right - c.left, r.bottom - c.top]];
-  };
-  const slotBox = () => local(slot.getBoundingClientRect());
-  const centreBox = () => {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    const size = Math.min(w * 0.62, h * 0.86);
-    return [[(w - size) / 2, (h - size) / 2], [(w + size) / 2, (h + size) / 2]];
-  };
-  const flatBox = () => {
-    const w = canvas.clientWidth, h = canvas.clientHeight, g = Math.max(16, Math.min(56, w * 0.04));
-    return [[g, h * 0.05], [w - g, h * 0.8]];
-  };
-  const atlasBox = () => {
-    const [[x0, y0], [x1, y1]] = local($("map").getBoundingClientRect());
-    const pad = 6; // same inset the atlas map uses for its own fit
-    return [[x0 + pad, y0 + pad], [x1 - pad, y1 - pad]];
-  };
-  // map.js asks for the globe box (t = 0) and the flat box (t = 1).
-  const extent = (t) => (t < 0.5
-    ? lerpBox(slotBox(), centreBox(), ease(phase.a))
-    : phase.q > 0 ? lerpBox(flatBox(), atlasBox(), ease(phase.q)) : flatBox());
-
-  function progress() {
-    const barH = bar.offsetHeight;
-    const storyTop = story.getBoundingClientRect().top - barH;
-    const heroSpan = storyTop + window.scrollY;               // scroll at which the story pins
-    const a = heroSpan > 0 ? Math.min(1, Math.max(0, window.scrollY / heroSpan)) : 1;
-    const range = story.offsetHeight - pin.offsetHeight;
-    const p = Math.min(1, Math.max(0, -storyTop / range));
-    const atlasTop = $("atlas").getBoundingClientRect().top - barH;
-    const q = Math.min(1, Math.max(0, 1 - atlasTop / pin.offsetHeight));
-    return a + p + q;
+async function copyLink() {
+  const button = $("copy-link");
+  writeHash();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    button.textContent = "Link copied";
+  } catch {
+    button.textContent = "Copy it from the address bar";
   }
-
-  function apply(u) {
-    const a = Math.min(1, u), p = Math.min(1, Math.max(0, u - 1)), q = Math.min(1, Math.max(0, u - 2));
-    phase = { a, p, q };
-    app.stageU = u;
-    document.body.dataset.handoff = q >= 1 ? "atlas" : u > 0 ? "travel" : "stage";
-    $("atlas").style.setProperty("--arrive", String(smoothstep(0.55, 1, q)));
-    $("globe-hint").style.opacity = String(1 - smoothstep(0, 0.08, a));
-    $("scroll-cue").style.opacity = String(1 - smoothstep(0, 0.1, a));
-    steps.forEach((li) => li.classList.toggle("on", q === 0 && p >= +li.dataset.from && p < +li.dataset.to));
-
-    if (u <= 0) {
-      if (held) { app.unfold = 0; app.globe.setExtent(extent); app.globe.setMorph(0, held); held = null; }
-      else app.globe.setExtent(extent);
-      return;
-    }
-    if (!held) { held = app.globe.state.rotation.slice(); app.globe.stopInertia(); $("globe-tip").hidden = true; }
-    // The globe turns a little as it travels, then faces 0°, 0° to unfold.
-    const turn = smoothstep(0, 0.5, p);
-    const lon0 = held[0] + 50 * ease(a);
-    const lon = ((((lon0 % 360) + 540) % 360) - 180) * (1 - turn);
-    const t = smoothstep(0.1, 0.75, p);
-    app.unfold = t;
-    app.globe.setExtent(extent);
-    app.globe.setMorph(t, [lon, held[1] * (1 - turn), 0]);
-  }
-
-  // Scroll sets a target; the shown progress eases toward it every frame.
-  let current = 0, target = 0, easing = 0;
-  function update(jump = false) {
-    if (isStatic) return;
-    target = progress();
-    if (jump) { current = target; apply(current); return; }
-    if (easing) return;
-    let last = performance.now();
-    const step = (now) => {
-      const dt = Math.min(64, now - last);
-      last = now;
-      target = progress();
-      current += (target - current) * (1 - Math.exp(-dt / 110));
-      if (Math.abs(target - current) < 0.0004) current = target;
-      apply(current);
-      easing = current === target ? 0 : requestAnimationFrame(step);
-    };
-    easing = requestAnimationFrame(step);
-  }
-
-  function layout() {
-    document.documentElement.style.setProperty("--bar-h", `${bar.offsetHeight}px`);
-    isStatic = reduceMotion();
-    document.body.classList.toggle("static", isStatic);
-    if (isStatic) {
-      app.stageU = 0;
-      // No motion: the globe simply sits in its slot.
-      if (sky.parentElement !== slot) slot.prepend(sky);
-      document.body.dataset.handoff = "atlas";
-      $("atlas").style.setProperty("--arrive", "1");
-      app.unfold = 0;
-      app.globe.setExtent(null);
-      app.globe.setMorph(0, held);
-      held = null;
-      return;
-    }
-    if (sky.parentElement === slot) document.querySelector("main").prepend(sky);
-    update(true);
-  }
-
-  window.addEventListener("scroll", () => update(), { passive: true });
-  window.addEventListener("resize", layout);
-  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", layout);
-  document.fonts?.ready.then(() => layout());
-  layout();
+  setTimeout(() => { button.textContent = "Copy link"; }, 2400);
 }
 
 // ---------------------------------------------------------------- hover
@@ -986,15 +916,16 @@ function cellTip(c) {
   }
   const v = app.display?.[c];
   return v === v
-    ? `${name}<br>${fmt(v, dg(v))} ${perDecade()}<small>${robust(c) ? "Robust trend" : "Not robust"}, ${where}</small>`
+    ? `${name}<br>${fmt(v, dg(v))}${perDecade()}<small>${robust(c) ? "Robust trend" : "Not robust"}, ${where}</small>`
     : `${name}<small>Not enough data in this window</small>`;
 }
 
-function placeTip(tip, map, ll, pt) {
-  if (!ll || !app.field) { tip.hidden = true; map.setHover(null); return; }
+function placeTip(ll, pt) {
+  const tip = $("tip");
+  if (!ll || !app.field) { tip.hidden = true; app.map.setHover(null); return; }
   const c = app.g.cellAt(ll[0], ll[1]);
   if (c < 0) { tip.hidden = true; return; }
-  map.setHover(boxPolygon(app.g.bounds(c)));
+  app.map.setHover(boxPolygon(app.g.bounds(c)));
   tip.innerHTML = cellTip(c);
   tip.hidden = false;
   const wrap = tip.parentElement.getBoundingClientRect();
@@ -1003,74 +934,25 @@ function placeTip(tip, map, ll, pt) {
   tip.style.top = `${pt[1] + h + 24 > wrap.height ? pt[1] - h - 12 : pt[1] + 16}px`;
 }
 
-function bindMaps() {
-  app.flat.on("hover", (ll, pt) => placeTip($("tip"), app.flat, ll, pt));
-  app.globe.on("hover", (ll, pt) => placeTip($("globe-tip"), app.globe, ll, pt));
-  const pick = (ll) => {
-    const c = app.g.cellAt(ll[0], ll[1]);
-    if (c >= 0) select({ type: "cell", cell: c });
-  };
-  app.flat.on("select", pick);
-  app.globe.on("select", (ll) => { touchGlobe(); pick(ll); });
-  app.flat.on("region", (box) => select({ type: "box", box }));
-  app.globe.on("rotate", touchGlobe);
-}
-
-// ---------------------------------------------------------------- flourishes
-/** Header bar that fills as the page is read. */
-function setupProgress() {
-  const bar = $("progress");
-  const update = () => {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
-  };
-  addEventListener("scroll", update, { passive: true });
-  addEventListener("resize", update);
-  update();
-}
-
-/** Panels marked .spot catch a soft light that follows the pointer. */
-function setupSpotlight() {
-  document.addEventListener("pointermove", (e) => {
-    const el = e.target.closest?.(".spot");
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }, { passive: true });
-}
-
-/** Wrap each word of the headline so it can rise in on load. */
-function splitHeadline() {
-  const h1 = $("question");
-  let i = 0;
-  const wrap = (node) => {
-    for (const child of [...node.childNodes]) {
-      if (child.nodeType === Node.TEXT_NODE) {
-        const frag = document.createDocumentFragment();
-        for (const part of child.textContent.split(/(\s+)/)) {
-          if (!part) continue;
-          if (/^\s+$/.test(part)) { frag.append(part); continue; }
-          const w = document.createElement("span");
-          w.className = "w";
-          w.style.setProperty("--w", i++);
-          w.textContent = part;
-          frag.append(w);
-        }
-        child.replaceWith(frag);
-      } else wrap(child);
-    }
-  };
-  wrap(h1);
-  document.body.classList.add("loaded");
-}
-
-/** The globe's place on screen, for the starfield's glow and orbit. */
-function globeGeometry() {
-  if (!app.globe?.state.width) return null;
-  const r = $("globe").getBoundingClientRect();
-  const [gx, gy, gr] = app.globe.state.globeFit;
-  return { cx: r.left + gx, cy: r.top + gy, r: gr, morph: app.globe.state.morph, u: app.stageU };
+function bindMap() {
+  app.map.on("hover", placeTip);
+  app.map.on("select", (ll) => {
+    touchGlobe();
+    const c = app.g?.cellAt(ll[0], ll[1]);
+    if (c >= 0 && app.field) select({ type: "cell", cell: c });
+  });
+  app.map.on("region", (box) => app.field && select({ type: "box", box }));
+  app.map.on("rotate", touchGlobe);
+  // The arrow keys walk from tile to tile.
+  $("map").addEventListener("keydown", (e) => {
+    const step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+    if (e.key === "Escape" && app.field) { select({ type: "globe" }); return; }
+    if (!step || !app.field) return;
+    e.preventDefault();
+    const { g } = app, center = centreOf(app.state.sel) ?? [0, 0], from = g.cellAt(center[0], center[1]);
+    const row = Math.max(0, Math.min(g.nLat - 1, Math.floor(from / g.nLon) + step[0])), col = (((from % g.nLon) + step[1]) + g.nLon) % g.nLon;
+    select({ type: "cell", cell: row * g.nLon + col });
+  });
 }
 
 // ---------------------------------------------------------------- boot
@@ -1080,78 +962,84 @@ const makeWorker = () => new Worker(new URL("./worker.js", import.meta.url), { t
 async function applyHash() {
   if (!app.meta) return;
   const s = app.state;
-  s.sel = { type: "globe" }; s.units = "abs"; s.robustOnly = true;
+  // Links inside the page, such as #method, are not a new view.
+  if (!/[#&]d=/.test(location.hash)) return;
+  s.sel = { type: "globe" }; s.units = "abs"; s.robustOnly = true; s.mode = "trend"; s.view = null;
   readHash();
+  app.caseId = showCases();
   if (!app.catalog.datasets.some((d) => d.id === s.ds)) s.ds = app.meta.id;
   const dsSel = $("dataset");
   for (const o of dsSel.options) o.toggleAttribute("selected", o.value === s.ds);
   dsSel.value = s.ds;
   $("robust-only").checked = s.robustOnly;
-  if (app.state.mode !== "trend") {
-    document.querySelector('input[name="mode"][value="trend"]').checked = true;
-    setMode("trend");
-  }
-  await switchDataset(s.ds, true);
-  const geom = selectionGeometry(s.sel);
-  app.flat.setSelection(geom);
-  app.globe.setSelection(geom);
+  document.querySelector(`input[name="mode"][value="${s.mode}"]`).checked = true;
+  stopPlaying();
+  app.timelineMarker?.(null);
+  const view = s.view ?? (phone.matches ? "globe" : "flat");
+  if (view !== currentView()) setView(view);
+  await switchDataset(s.ds, true).catch((error) => showError(error.message));
+  if (currentView() === "globe" && centreOf(s.sel)) turnGlobeTo(centreOf(s.sel));
 }
 
 async function boot() {
-  initTheme();
+  // A link to part of the page (atlas.html#method) scrolls once it is drawn.
+  if (/^#[a-z-]+$/.test(location.hash)) app.anchor = location.hash.slice(1);
   readHash();
+  app.caseId = showCases();
   const threads = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   app.workers = Array.from({ length: threads }, makeWorker);
-  app.globe = createMap($("globe"), { mode: "globe" });
-  app.flat = createMap($("map"), { mode: "flat" });
-  const theme = mapTheme();
-  app.globe.setTheme(theme);
-  app.flat.setTheme(theme);
+  const view = app.state.view ?? (phone.matches ? "globe" : "flat");
+  document.querySelector(`input[name="view"][value="${view}"]`).checked = true;
+  document.querySelector(`input[name="mode"][value="${app.state.mode}"]`).checked = true;
+  $("map-wrap").dataset.view = view;
+  app.map = createMap($("map"), { mode: "globe" });
+  app.map.setTheme(mapTheme());
+  addEventListener("themechange", applyTheme);
   enhanceSegmented($("dataset"), { label: "Variable" });
-  enhanceSegmented($("season"), { label: "Season" });
+  enhanceSegmented($("season"), { label: "Season", native: "(max-width: 700px)" });
   for (const id of ["start", "end"]) enhanceSelect($(id), { columns: 6, label: $(id).closest(".pick").dataset.label });
   bindControls();
-  bindMaps();
-  setupStage();
+  bindMap();
   setupReveals();
-  setupProgress();
-  setupSpotlight();
-  splitHeadline();
-  app.cosmos = createCosmos($("cosmos"), $("cosmos-front"), globeGeometry);
-  app.cosmos.setTheme(isDark());
+  createSearch($("find"), {
+    onChoose(p) {
+      if (!app.field) return;
+      select(p.type === "country" ? { type: "country", name: p.name } : { type: "cell", cell: app.g.cellAt(p.lon, p.lat) });
+      if (phone.matches) $("place-name").scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+    },
+  });
 
   try {
     const [catalog, world] = await Promise.all([loadCatalog(), loadWorld()]);
     app.catalog = catalog;
-    if (!catalog.datasets.length) throw new Error("The data catalog is empty. Run scripts/build_data.py.");
-    const land = topojson.feature(world, world.objects.land);
-    const borders = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
-    app.globe.setBasemap(land, null);
-    app.flat.setBasemap(land, borders);
+    if (!catalog.datasets.length) throw new Error("the data catalog is empty.");
+    app.map.setBasemap(topojson.feature(world, world.objects.land), topojson.mesh(world, world.objects.countries, (a, b) => a !== b));
     app.gazetteer = createGazetteer(topojson.feature(world, world.objects.countries));
 
     $("dataset").replaceChildren(...catalog.datasets.map((d) => option(d.id, cap(d.name), false)));
     const ds = catalog.datasets.some((d) => d.id === app.state.ds) ? app.state.ds : catalog.datasets[0].id;
     $("dataset").value = ds;
     $("robust-only").checked = app.state.robustOnly;
-    await switchDataset(ds);
-    const sel = app.state.sel;
-    if (sel.type !== "globe") {
-      const geom = selectionGeometry(sel);
-      app.flat.setSelection(geom);
-      app.globe.setSelection(geom);
-    }
+    await switchDataset(ds, true);
     startSpin();
   } catch (error) {
     showError(error.message);
+    return;
   }
+  loadPlaces().then((places) => {
+    app.cities = places.filter((p) => p.type === "city");
+    if (app.field && app.state.sel.type === "cell") renderPlace();
+  }).catch(() => {}); // the atlas works without city names
 
   // State changes made in the app use replaceState, so this fires only for a
   // followed link (a case file) or an edited URL. Apply it in place.
-  window.addEventListener("hashchange", applyHash);
+  addEventListener("hashchange", applyHash);
+  addEventListener("caseclosed", () => { app.caseId = null; });
 
-  let resizeTimer;
-  window.addEventListener("resize", () => {
+  let resizeTimer, width = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth === width) return; // a phone hiding its address bar
+    width = innerWidth;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (app.field) { renderPlace(); renderPatterns(); renderTimeline(); } }, 150);
   });

@@ -18,8 +18,8 @@ function frame(el, height, margin) {
  * change point. `scale` colours the stripe row by departure from the window mean.
  */
 export function seriesChart(el, d) {
-  const margin = { top: 34, right: 12, bottom: 26, left: 44 };
-  const { svg, inner: [x0, x1, y0, y1] } = frame(el, 280, margin);
+  const margin = { top: 52, right: 12, bottom: 26, left: 40 };
+  const { svg, inner: [x0, x1, y0, y1] } = frame(el, 292, margin);
   const pts = d.years.map((y, i) => ({ y, v: d.values[i] })).filter((p) => p.v === p.v);
   if (pts.length < 2) {
     svg.append("text").attr("class", "chart-empty").attr("x", x0).attr("y", 120)
@@ -93,7 +93,7 @@ export function seriesChart(el, d) {
       .attr("text-anchor", right ? "start" : "end").text(`shift after ${cp.lastBefore}`);
   }
 
-  svg.append("text").attr("class", "unit").attr("x", x0 - 36).attr("y", y0 - 6).text(d.units);
+  svg.append("text").attr("class", "unit").attr("x", 0).attr("y", y0 - 10).text(d.units);
 }
 
 /** Mean trend for each latitude row; opacity shows how much of it is robust. */
@@ -144,18 +144,19 @@ export function timeline(el, d, onChange) {
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${y1})`)
     .call(d3.axisBottom(x).ticks(Math.min(12, (x1 - x0) / 70)).tickFormat(d3.format("d")).tickSizeOuter(0));
 
-  const snap = (px) => Math.round(x.invert(px));
+  // The window is drawn half a year wide of its first and last year.
+  const [firstYear, lastYear] = d3.extent(d.years);
+  const snap = ([a, b]) => [Math.max(firstYear, Math.round(x.invert(a) + 0.5)), Math.min(lastYear, Math.round(x.invert(b) - 0.5))];
   const brush = d3.brushX().extent([[x0, y0 - 2], [x1, y1]])
     .on("brush", (e) => {
       if (!e.sourceEvent || !e.selection) return;
-      const [a, b] = e.selection.map(snap);
-      d.onPreview?.([a, b]);
+      d.onPreview?.(snap(e.selection));
     })
     .on("end", (e) => {
       if (!e.sourceEvent) return;
       if (!e.selection) { g.call(brush.move, [x(d.start - 0.5), x(d.end + 0.5)]); return; }
-      let [a, b] = e.selection.map(snap);
-      if (b - a < d.minSpan - 1) b = Math.min(d.years[d.years.length - 1], a + d.minSpan - 1), a = b - d.minSpan + 1;
+      let [a, b] = snap(e.selection);
+      if (b - a < d.minSpan - 1) { b = Math.min(lastYear, a + d.minSpan - 1); a = b - d.minSpan + 1; }
       g.call(brush.move, [x(a - 0.5), x(b + 0.5)]);
       onChange([a, b]);
     });

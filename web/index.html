@@ -2,248 +2,285 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Drift · Earth trend atlas</title>
-  <meta name="description" content="Find what is changing on Earth, where, by how much, and whether it is statistically robust, from NASA climate records.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%232166ac'/%3E%3Cpath d='M2 16a14 14 0 0 0 28 0z' fill='%23b2182b'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght,CRSV,SHRP@300..700,0,0..40&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="extras.css">
-  <script src="vendor/d3.min.js" defer></script>
-  <script src="vendor/topojson.min.js" defer></script>
-  <script type="module" src="js/cases.js"></script>
-  <script type="module" src="js/tour.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <title>Drift: where Earth is changing, and how fast</title>
+  <meta name="description" content="An open atlas of Earth's changing climate. See what is changing, where, how fast, and whether it could be chance, computed in your browser from NASA records.">
+  <script src="js/legacy.js"></script>
+  <!-- shell:head -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#053061">
+  <link rel="canonical" href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Drift">
+  <meta property="og:title" content="Drift: where Earth is changing, and how fast">
+  <meta property="og:description" content="An open atlas of Earth's changing climate. See what is changing, where, how fast, and whether it could be chance, computed in your browser from NASA records.">
+  <meta property="og:url" content="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/">
+  <meta property="og:image" content="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A globe of NASA temperature tiles, half in the 1900s and half today, behind the word Drift.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="fonts/special-gothic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/special-gothic-expanded.woff2" as="font" type="font/woff2" crossorigin>
+  <style>@view-transition { navigation: auto; } @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }</style>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <!-- /shell:head -->
+  <link rel="preload" href="fonts/climate-crisis.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="data/story.bin" as="fetch" crossorigin>
+  <link rel="stylesheet" href="css/home.css">
+  <script type="module" src="js/home.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Drift","url":"https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/","description":"An open atlas of Earth's changing climate, computed in the browser from NASA records.","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true,"author":{"@type":"Person","name":"Priyanshu Sharan"}}</script>
 </head>
-<body>
-  <a class="skip" href="#atlas">Skip to the atlas</a>
-  <canvas class="cosmos" id="cosmos" aria-hidden="true"></canvas>
-
+<body class="home">
+  <!-- shell:header -->
+  <a class="skip" href="#main">Skip to the content</a>
   <header class="bar">
-    <a class="mark" href="#" aria-label="Drift, back to top">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M3 16a13 13 0 0 0 26 0"/><path d="M6 10c6 3 14-3 20 0M5 22c6-3 16 3 22 0" class="mark-wave"/></svg>
-      <span>Drift</span>
-    </a>
-    <nav class="bar-links" aria-label="Sections">
-      <a href="#atlas">Atlas</a>
-      <a href="#cases">Cases</a>
-      <a href="#record">Record</a>
-      <a href="#patterns">Patterns</a>
-      <a href="#method">Method</a>
+    <a class="brand" href="index.html" aria-current="page" translate="no">DRIFT</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="menu" id="menu" aria-label="Main">
+      <a href="atlas.html">Atlas</a>
+      <a href="index.html#cases">Case files</a>
       <a href="points.html">Point lab</a>
       <a href="learn.html">Field guide</a>
       <a href="about.html">About</a>
     </nav>
-    <button class="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z"/></svg>
+    <button class="icon-btn theme-toggle" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="half" d="M12 4a8 8 0 0 1 0 16z"/></svg>
     </button>
-    <span class="progress" id="progress" aria-hidden="true"></span>
+    <span class="thread" aria-hidden="true"></span>
   </header>
+  <!-- /shell:header -->
 
-  <main>
-    <!-- One map canvas for the whole story: it starts as the hero globe, moves
-         to the centre, unfolds, and lands in the atlas. Fixed to the viewport. -->
-    <div class="sky" id="sky">
-      <canvas id="globe" aria-label="Globe coloured by the trend at each grid cell. Drag to spin it; scroll to unfold it into a map." role="img"></canvas>
+  <main id="main">
+    <div class="story" id="story">
+      <div class="stage" id="stage">
+        <p class="word" id="word" aria-hidden="true">DRIFT</p>
+        <canvas id="tiles" role="img" aria-label="NASA temperature records drawn as 16,200 tiles. They form a globe of the 1900s, warm decade by decade, open into a map of trends, sort themselves by latitude, stack into one stripe per year and close into a globe again."></canvas>
+        <p class="era" id="era" aria-hidden="true">1900–09</p>
+        <div class="axes" id="axes" aria-hidden="true"></div>
+        <div class="callouts" id="callouts" aria-hidden="true">
+          <p data-lon="86" data-lat="81"><span><b>+1.26 °C per decade</b>Fastest, north of Siberia</span></p>
+          <p class="below" data-lon="-79" data-lat="-54"><span><b>−0.23 °C per decade</b>Cooling, off southern Chile</span></p>
+        </div>
+        <p class="tip" id="tip" aria-hidden="true"><b id="t-name"></b><span id="t-value"></span><small id="t-note"></small></p>
+      </div>
+
+      <div class="scenes">
+        <section class="scene on" id="scene-then">
+          <div class="copy">
+            <div class="say">
+              <h1>Where is Earth changing, and how fast?</h1>
+              <p>This is the planet in the 1900s, drawn from NASA’s temperature record. Move across it to see the same places today.</p>
+              <div class="btns">
+                <a class="btn" href="atlas.html">Open the atlas</a>
+                <button class="btn quiet" type="button" data-play="Play the story"><span>Play the story</span></button>
+              </div>
+            </div>
+            <div class="readout" aria-hidden="true">
+              <p id="r-name">The whole planet</p>
+              <dl>
+                <div><dt>1900–09</dt><dd id="r-then">−0.3 °C</dd></div>
+                <div><dt>2016–25</dt><dd id="r-now">+1.0 °C</dd></div>
+              </dl>
+              <p class="note">Compared with 1951–1980</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="scene-now">
+          <div class="copy">
+            <div class="say">
+              <h2><span class="sr">In the 1900s, 15% of the planet was warmer than average. In the last ten years, 99% was.</span><span aria-hidden="true">In <span id="when">the 1900s</span>, <span class="big" id="share">15%</span> of the planet was warmer than average.</span></h2>
+              <p>Each place is compared with its own 1951–1980 average. Places that had no measurements yet shrink to dots and are left out.</p>
+              <div class="decades" id="decades" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="scene-map">
+          <div class="copy">
+            <div class="say wide">
+              <h2>How fast? About 0.22&nbsp;°C every decade.</h2>
+              <div>
+                <p>Each tile now shows its own rate of change since 1981. Strong colour means the change passed a significance test. Pale tiles could still be chance.</p>
+                <div class="scale" aria-label="Colour scale, degrees Celsius per decade" role="img">
+                  <div class="scale-ramp"><i style="background:#053061"></i><i style="background:#2166ac"></i><i style="background:#4393c3"></i><i style="background:#92c5de"></i><i style="background:#d1e5f0"></i><i style="background:#f7f7f7"></i><i style="background:#fddbc7"></i><i style="background:#f4a582"></i><i style="background:#d6604d"></i><i style="background:#b2182b"></i><i style="background:#67001f"></i></div>
+                  <div class="scale-ticks"><span style="left:4.5%">−1</span><span style="left:50%">0</span><span style="left:95.5%">+1</span></div>
+                  <p class="scale-unit">°C per decade</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="scene-north">
+          <div class="copy">
+            <div class="say">
+              <h2>The further north, the faster.</h2>
+              <p>Every tile slides to its latitude and its rate. North of 66° the average is 0.70&nbsp;°C per decade, more than three times the pace of the planet as a whole.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="scene-stripes">
+          <div class="copy">
+            <div class="band">
+              <p class="year"><b id="y-year">2024</b><span id="y-value">+1.29 °C</span><small id="y-note">the warmest year so far, against the 1951–1980 average</small></p>
+              <div>
+                <h2>One stripe for every year since 1900.</h2>
+                <p>Blue years ran cooler than the 1951–1980 average, red years warmer. Move across to read one.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene" id="scene-place">
+          <div class="copy">
+            <div class="say">
+              <h2>Now look up your place.</h2>
+              <p>Search, or press any tile on the globe. The atlas opens there with its full record.</p>
+              <div class="find" id="find" role="search">
+                <label class="sr" for="find-input">Find a place</label>
+                <div class="find-box">
+                  <input id="find-input" name="place" type="text" placeholder="Country, city or coordinates…" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list">
+                  <button class="find-here" type="button" aria-label="Use my location" title="Use my location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
+                </div>
+                <ul class="find-list" id="find-list" role="listbox" aria-label="Places" hidden></ul>
+                <p class="find-note" role="status"></p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <nav class="chapters" aria-label="Parts of the story">
+        <a href="#scene-then" aria-current="step"><span>1900s</span></a>
+        <a href="#scene-now"><span>Warming</span></a>
+        <a href="#scene-map"><span>Rate</span></a>
+        <a href="#scene-north"><span>North</span></a>
+        <a href="#scene-stripes"><span>Years</span></a>
+        <a href="#scene-place"><span>Your place</span></a>
+      </nav>
+      <button class="btn small pause" id="pause" type="button" data-play="Play the story" hidden><span>Pause</span></button>
     </div>
-    <canvas class="cosmos cosmos-front" id="cosmos-front" aria-hidden="true"></canvas>
-    <div class="tip globe-tip" id="globe-tip" role="status" hidden></div>
 
-    <section class="hero" id="hero" aria-labelledby="question">
-      <div class="hero-text">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>NASA Space Apps 2026 · Earth System Trend Detective</p>
-        <h1 id="question">Where is Earth <span class="nowrap"><em class="grad">changing</em>,</span> and how fast?</h1>
-        <form class="controls" id="controls" aria-label="What to analyse">
-          <div class="ctrl">
-            <span class="ctrl-label" id="lbl-dataset">Variable</span>
-            <span class="seg-host" data-label="Variable"><select id="dataset" aria-labelledby="lbl-dataset"></select></span>
-          </div>
-          <div class="ctrl">
-            <span class="ctrl-label" id="lbl-season">Season</span>
-            <span class="seg-host" data-label="Season"><select id="season" aria-labelledby="lbl-season"></select></span>
-          </div>
-          <div class="ctrl">
-            <span class="ctrl-label">Years</span>
-            <span class="years">
-              <span class="pick" data-label="First year"><select id="start"></select></span>
-              <span class="years-to" aria-hidden="true"></span>
-              <span class="pick" data-label="Last year"><select id="end"></select></span>
-            </span>
-          </div>
-        </form>
-        <p class="answer" id="answer" aria-live="polite">Reading NASA records…</p>
-        <figure class="shares" id="shares" hidden>
-          <div class="shares-bar" role="img" aria-labelledby="shares-caption">
-            <span class="s-down"></span><span class="s-flat"></span><span class="s-up"></span>
-          </div>
-          <figcaption id="shares-caption" class="shares-key"></figcaption>
-        </figure>
-        <div class="hero-foot">
-          <a class="cta" href="#atlas"><span>Explore the atlas</span></a>
-          <button type="button" class="cta-ghost" data-tour><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M8 6.5v7l6-3.5z"/></svg><span>Take the tour</span></button>
-          <p class="live" id="live" aria-live="polite"><span class="live-dot" aria-hidden="true"></span><span id="live-text">Loading NASA records…</span></p>
-        </div>
+    <section class="cases wrap" id="cases">
+      <div class="head rise">
+        <h2>Six questions the record can answer</h2>
+        <p class="lede">Each one opens the live analysis with the region already outlined, so you can check the answer and change the question.</p>
       </div>
-      <div class="globe-slot" id="globe-slot">
-        <p class="globe-hint" id="globe-hint">Drag to spin the globe. Click a place to read it.</p>
-      </div>
-      <p class="scroll-cue" id="scroll-cue" aria-hidden="true">Scroll to unfold the globe</p>
-    </section>
-
-    <section class="story" id="story" aria-label="The globe unfolding into a map">
-      <div class="story-pin">
-        <ol class="unfold-steps" id="unfold-steps" aria-live="polite">
-          <li data-from="0.12" data-to="0.45"></li>
-          <li data-from="0.45" data-to="0.8"></li>
-          <li data-from="0.8" data-to="2"></li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="atlas" id="atlas" aria-labelledby="atlas-title">
-      <div class="atlas-head">
-        <h2 id="atlas-title">Trend per decade</h2>
-        <p class="atlas-sub" id="atlas-sub"></p>
-        <div class="atlas-tools">
-          <div class="units" id="mode-group" role="radiogroup" aria-label="The map shows">
-            <label><input type="radio" name="mode" value="trend" checked><span>Trend</span></label>
-            <label><input type="radio" name="mode" value="year"><span>Year by year</span></label>
-          </div>
-          <div class="units" id="units-group" role="radiogroup" aria-label="Units" hidden>
-            <label><input type="radio" name="units" value="abs" checked><span id="units-abs">mm/day</span></label>
-            <label><input type="radio" name="units" value="rel"><span>% of mean</span></label>
-          </div>
-          <label class="toggle" id="robust-toggle"><input type="checkbox" id="robust-only" checked><span>Fade trends that aren't robust</span></label>
-        </div>
-      </div>
-
-      <div class="atlas-grid">
-        <figure class="map-figure">
-          <div class="map-wrap">
-            <canvas id="map" role="img" aria-label="World map of the trend at each grid cell"></canvas>
-            <div class="tip" id="tip" role="status" hidden></div>
-            <div class="busy" id="busy" hidden><span></span></div>
-          </div>
-          <div class="player" id="player" hidden>
-            <button type="button" class="play" id="play" aria-label="Play the years">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2.5v11l9-5.5z"/><path class="i-pause" d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
-            </button>
-            <input type="range" id="year" step="1" aria-label="Year shown on the map">
-            <output id="year-out" for="year"></output>
-          </div>
-          <figcaption class="map-foot">
-            <div class="legend" id="legend" aria-label="Colour legend"></div>
-            <p class="map-help">Click a cell to read it, or drag across the map to outline a region.</p>
-          </figcaption>
-          <div class="timeline-wrap">
-            <p class="timeline-label" id="timeline-label"></p>
-            <div id="timeline"></div>
-          </div>
-        </figure>
-
-        <aside class="place spot" id="place" aria-live="polite" aria-labelledby="place-name">
-          <p class="place-kind" id="place-kind">Whole globe</p>
-          <h3 id="place-name">Global average</h3>
-          <p class="place-coords" id="place-coords"></p>
-          <p class="place-verdict" id="place-verdict"></p>
-          <div class="place-chart" id="place-chart"></div>
-          <dl class="place-stats" id="place-stats"></dl>
-          <div class="place-actions">
-            <button type="button" id="reset-place" hidden>Back to the global average</button>
-            <button type="button" id="download">Download this series (CSV)</button>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <section class="cases" id="cases" aria-labelledby="cases-title">
-      <div class="cases-head">
-        <p class="kicker reveal">Detective case files</p>
-        <h2 id="cases-title" class="reveal" style="--i: 1">Six mysteries in the NASA record</h2>
-        <p class="cases-sub reveal" style="--i: 2">Each case opens the live analysis on a real question, with a hint about what to look for. The verdict comes from the data, not from us.</p>
-      </div>
-      <ol class="case-grid" id="case-grid"></ol>
-    </section>
-
-    <section class="record" id="record" aria-labelledby="record-title">
-      <div class="record-head">
-        <p class="kicker reveal">The record</p>
-        <h2 id="record-title" class="reveal" style="--i: 1">One stripe per year</h2>
-        <p class="record-sub reveal" id="record-sub" style="--i: 2"></p>
-      </div>
-      <div class="stripes" id="stripes" role="img" aria-labelledby="record-title record-sub"></div>
-      <p class="stripes-read" id="stripes-read" aria-live="polite"></p>
-      <div class="ticker" aria-label="Strongest regions in the current result">
-        <div class="ticker-track" id="ticker"></div>
-      </div>
-    </section>
-
-    <section class="patterns" id="patterns" aria-labelledby="patterns-title">
-      <h2 id="patterns-title" class="reveal">Patterns in the field</h2>
-      <div class="patterns-grid">
-        <figure class="zonal reveal">
-          <h3>By latitude</h3>
-          <p class="fig-note">Average trend along each band of latitude. Paler bars are bands where few cells have a robust trend.</p>
-          <div id="zonal"></div>
-        </figure>
-        <div class="hotspots reveal" style="--i: 1">
-          <h3>Where change is strongest</h3>
-          <p class="fig-note" id="hotspot-note"></p>
-          <ol class="hotspot-list" id="hotspots"></ol>
-        </div>
-      </div>
-    </section>
-
-    <section class="method" id="method" aria-labelledby="method-title">
-      <h2 id="method-title" class="reveal">How Drift reads a place</h2>
-      <p class="method-for reveal" id="explain-for"></p>
-      <ol class="explain" id="explain">
-        <li class="spot" style="--i: 0">
-          <h3>One value per year</h3>
-          <div class="explain-fig"></div>
-          <p class="explain-text"></p>
-        </li>
-        <li class="spot" style="--i: 1">
-          <h3>Every pair of years votes</h3>
-          <div class="explain-fig"></div>
-          <p class="explain-text"></p>
-        </li>
-        <li class="spot" style="--i: 2">
-          <h3>Could it be chance?</h3>
-          <div class="explain-fig"></div>
-          <p class="explain-text"></p>
-        </li>
-        <li class="spot" style="--i: 3">
-          <h3>Thousands of tests at once</h3>
-          <div class="explain-fig"></div>
-          <p class="explain-text"></p>
-        </li>
+      <ol class="case-grid">
+        <li class="rise"><a href="atlas.html#d=gistemp&amp;s=annual&amp;y=1981-2025&amp;p=b-180.0,66.0,180.0,90.0&amp;k=arctic">
+          <img src="assets/cases/arctic.svg" width="640" height="480" loading="lazy" alt="Map of temperature trends around the North Pole, darkest red near the pole.">
+          <h3>Is the Arctic really warming faster than the rest of the planet?</h3>
+          <p>Yes. It gains <b>0.70&nbsp;°C</b> per decade, against <b>0.22&nbsp;°C</b> for the planet as a whole.</p>
+          <p class="fine">Temperature, whole year, 1981–2025</p></a></li>
+        <li class="rise" style="--i:1"><a href="atlas.html#d=gistemp&amp;s=djf&amp;y=1981-2026&amp;p=b60.0,50.0,140.0,72.0&amp;k=siberia">
+          <img src="assets/cases/siberia.svg" width="640" height="480" loading="lazy" alt="Map of winter temperature trends over Siberia, mostly pale inside the outlined region.">
+          <h3>Is Siberia warming more in winter than in the year as a whole?</h3>
+          <p>The record can’t show it. Winters swing too widely for a robust trend, while the whole year warms by <b>0.42&nbsp;°C</b> per decade.</p>
+          <p class="fine">Temperature, December to February, 1981–2026</p></a></li>
+        <li class="rise" style="--i:2"><a href="atlas.html#d=gistemp&amp;s=annual&amp;y=1900-2025&amp;p=b-50.0,45.0,-20.0,62.0&amp;k=blob">
+          <img src="assets/cases/blob.svg" width="640" height="480" loading="lazy" alt="Map of the North Atlantic since 1900, nearly white inside the outlined region and red around it.">
+          <h3>Why is one patch of ocean south of Greenland barely warming?</h3>
+          <p>In 125 years it has changed by <b>0.02&nbsp;°C</b> per decade, which could be chance. The planet warmed five times as fast.</p>
+          <p class="fine">Temperature, whole year, 1900–2025</p></a></li>
+        <li class="rise"><a href="atlas.html#d=gpcp&amp;s=jja&amp;y=1979-2025&amp;p=b68.0,8.0,90.0,28.0&amp;k=monsoon">
+          <img src="assets/cases/monsoon.svg" width="640" height="480" loading="lazy" alt="Map of summer rainfall trends over India, a mix of wetter and drier cells.">
+          <h3>Has summer monsoon rain over India changed since 1979?</h3>
+          <p>Not robustly. June to August gained <b>0.06&nbsp;mm a day</b> per decade, a change that size could be chance.</p>
+          <p class="fine">Rain and snow, June to August, 1979–2025</p></a></li>
+        <li class="rise" style="--i:1"><a href="atlas.html#d=gpcp&amp;s=jja&amp;y=1983-2025&amp;p=b-15.0,10.0,35.0,18.0&amp;k=sahel">
+          <img src="assets/cases/sahel.svg" width="640" height="480" loading="lazy" alt="Map of summer rainfall trends over Africa with a wet green band across the Sahel.">
+          <h3>After the droughts of the 1970s and 80s, is the Sahel getting wetter?</h3>
+          <p>Yes. Its summer rain has risen by <b>0.28&nbsp;mm a day</b> every decade since 1983.</p>
+          <p class="fine">Rain and snow, June to August, 1983–2025</p></a></li>
+        <li class="rise" style="--i:2"><a href="atlas.html#d=gpcp&amp;s=annual&amp;y=1979-2025&amp;p=b120.0,-10.0,160.0,10.0&amp;k=tropics">
+          <img src="assets/cases/tropics.svg" width="640" height="480" loading="lazy" alt="Map of rainfall trends over the western Pacific, green inside the outlined region and brown to its east.">
+          <h3>Can rain rise in one part of the Pacific and fall in another?</h3>
+          <p>Yes. This stretch gained <b>0.20&nbsp;mm a day</b> per decade while waters just to the east dried.</p>
+          <p class="fine">Rain and snow, whole year, 1979–2025</p></a></li>
       </ol>
-      <div class="method-notes reveal">
-        <div>
-          <h3>Data</h3>
-          <div id="sources"></div>
+    </section>
+
+    <section class="proof" id="proof">
+      <div class="wrap">
+        <div class="head rise">
+          <h2>Strong colour has to be earned</h2>
+          <p class="lede">Weather is noisy, so a line that goes up proves little. Drift tests every tile before it shows a trend at full strength.</p>
         </div>
-        <div>
-          <h3>Reading it carefully</h3>
-          <p>A robust trend means the change is unlikely to be noise. It does not say why it happened. Gridded records smooth over local detail, and early decades rest on fewer observations, so cells with data in fewer than 70% of the chosen years are left blank.</p>
-          <p>Trends are Sen's slopes with Mann–Kendall tests corrected for persistence (Hamed &amp; Rao, 1998); the map controls the false discovery rate at 10% (Benjamini &amp; Hochberg, 1995; Wilks, 2016); shifts are found with the Pettitt test. Regions average cells with cos(latitude) weights and skip years with under 80% coverage.</p>
-          <p class="fine" id="build-info"></p>
+        <figure class="share-bar rise">
+          <div role="img" aria-label="Of the measured surface, 80% shows robust warming, 17% no robust change and 3% robust cooling."><span class="up" style="flex-grow:803"></span><span class="flat" style="flex-grow:172"></span><span class="down" style="flex-grow:25"></span></div>
+          <figcaption><span><b>80%</b> robust warming</span><span><b>17%</b> no robust change</span><span><b>3%</b> robust cooling</span></figcaption>
+        </figure>
+        <div class="tests">
+          <div class="rise"><h3>The rate</h3><p>Drift measures the slope between every pair of years and keeps the middle one, so a single freak year can’t bend the result.</p><a href="learn.html#sen">Sen’s slope</a></div>
+          <div class="rise" style="--i:1"><h3>The test</h3><p>Then it asks how often chance alone would produce a run like this, allowing for warm years that tend to follow warm years.</p><a href="learn.html#mk">Mann–Kendall test</a></div>
+          <div class="rise" style="--i:2"><h3>The whole map</h3><p>With 15,919 tests at once, some pass by luck. A stricter cut-off keeps false alarms to about one in ten of the 13,273 tiles shown as robust.</p><a href="learn.html#fdr">False discovery rate</a></div>
         </div>
+        <p class="limit rise">A robust trend says a change is unlikely to be chance. It doesn’t say what caused it.</p>
       </div>
+    </section>
+
+    <section class="records wrap" id="records">
+      <div class="head rise">
+        <h2>NASA’s records, with nothing filled in</h2>
+        <p class="lede">Drift averages the monthly files into years and seasons and stops there. Months without data stay empty, and so do the tiles that depend on them.</p>
+      </div>
+      <div class="table rise">
+        <table>
+          <thead><tr><th scope="col">What it measures</th><th scope="col">Record</th><th scope="col">Detail</th><th scope="col">Years</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Surface temperature</th><td>GISTEMP v4, NASA GISS</td><td>2° grid</td><td>1900–2025</td></tr>
+            <tr><th scope="row">Rain and snow</th><td>GPCP v2.3, NASA GSFC and UMD</td><td>2.5° grid</td><td>1979–2025</td></tr>
+            <tr><th scope="row">Air temperature, rain, humidity and wind</th><td>NASA POWER, from MERRA-2</td><td>Eight places</td><td>1984–2024</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="btns rise"><a class="btn" href="atlas.html">Open the atlas</a><a class="btn quiet" href="learn.html">Read the field guide</a></div>
     </section>
   </main>
 
+  <!-- shell:footer -->
   <footer class="foot">
-    <div class="foot-grid">
-      <div><p class="foot-mark">Drift</p><p>An Earth trend atlas built for the NASA Space Apps Challenge 2026, "Be an Earth System Trend Detective".</p></div>
-      <nav aria-label="Pages"><a href="#atlas">Atlas</a><a href="#cases">Case files</a><a href="points.html">Point lab</a><a href="learn.html">Field guide</a><a href="about.html">About</a><a href="slides.html">Demo slides</a><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas">Source on GitHub</a></nav>
-      <p class="fine">Data: NASA GISS GISTEMP v4 and GPCP v2.3. Not endorsed by NASA.</p>
+    <div class="foot-in">
+      <div>
+        <p class="foot-word" translate="no">DRIFT</p>
+        <p>An open atlas of how Earth’s climate is changing, computed in your browser from NASA records.</p>
+      </div>
+      <nav aria-label="Explore">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="atlas.html">Atlas</a></li>
+          <li><a href="index.html#cases">Case files</a></li>
+          <li><a href="points.html">Point lab</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Understand">
+        <h2>Understand</h2>
+        <ul>
+          <li><a href="learn.html">Field guide</a></li>
+          <li><a href="atlas.html#method">How a trend is tested</a></li>
+          <li><a href="about.html#data">Data and credits</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Project">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="about.html">About Drift</a></li>
+          <li><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas">Source code</a></li>
+          <li><a href="https://github.com/priyanshusharan-cmd/drift-earth-trend-atlas/issues/new">Report a problem</a></li>
+        </ul>
+      </nav>
+      <p class="foot-note fine">Data: NASA GISS GISTEMP v4, GPCP v2.3 and NASA POWER. Drift is an independent project and is not endorsed by NASA. It uses no cookies, accounts or trackers.</p>
     </div>
   </footer>
-
-  <noscript><p class="noscript">Drift needs JavaScript to compute trends in your browser.</p></noscript>
+  <!-- /shell:footer -->
 </body>
 </html>

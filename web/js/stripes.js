@@ -1,5 +1,4 @@
-// The full record as one stripe per year, and a ticker of the strongest
-// regions. Both are drawn from the current result.
+// The full record as one stripe per year, drawn from the current result.
 
 import { fmt } from "./chart.js";
 
@@ -36,7 +35,7 @@ export function renderStripes(el, readout, d, { animate = false } = {}) {
     el.classList.add("sweeping");
   }
 
-  const idle = `Hover a stripe to read its year. Window ${d.start}–${d.end} outlined; colours show departure from its mean.`;
+  const idle = `Move across the stripes to read a year. The brackets mark ${d.start}–${d.end}.`;
   readout.textContent = idle;
   const show = (i) => {
     const v = d.values[i];
@@ -59,14 +58,4 @@ export function renderStripes(el, readout, d, { animate = false } = {}) {
     delete el.dataset.hover;
     readout.textContent = idle;
   };
-}
-
-/** items: [{ label, value, color }] — rendered twice so the loop is seamless. */
-export function renderTicker(track, items) {
-  const html = items.map((it) =>
-    `<span class="tick"><i style="background:${it.color}"></i>${it.label} <b>${it.value}</b></span>`).join("");
-  track.innerHTML = `<span class="tick-run">${html}</span><span class="tick-run" aria-hidden="true">${html}</span>`;
-  // Same reading speed whatever the content length.
-  const width = track.firstElementChild.scrollWidth;
-  track.style.setProperty("--dur", `${Math.max(20, width / 60)}s`);
 }
