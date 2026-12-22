@@ -135,14 +135,15 @@ function setCopy() {
   }
   const i = Math.min(LAST - 1, Math.floor(x)), from = hex(GROUND[i]), to = hex(GROUND[i + 1]);
   const ground = `rgb(${lerp(from, to, smooth(0.15, 0.75, x - i)).map(Math.round)})`, dark = DARK_TEXT[Math.round(x)];
-  const past = y > box.end - box.top, next = past ? "past" : ground + dark;
+  // Solid as soon as the last scene starts to slide under it, so the links stay readable.
+  const past = y > box.end - box.view + 4, next = past ? "past" : ground + dark;
   bar.classList.toggle("over", !past);
   if (next !== tone) {
     tone = next;
     stage.style.background = ground;
     if (past) bar.style.removeProperty("--bar-ink");
     else bar.style.setProperty("--bar-ink", dark ? "#04213f" : "#f3f8fa");
-    themeColor.content = past ? getComputedStyle(document.body).backgroundColor : ground;
+    themeColor.content = past ? GROUND[0] : ground;
     story.classList.toggle("ink-dark", dark);
   }
 }

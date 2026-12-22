@@ -113,6 +113,8 @@ web/slides.html             seven slides
 web/css/                    base.css is shared; the others belong to pages
 web/js/home.js              home page controller
 web/js/story/tiles.js       WebGL 2 engine that moves the 16,200 tiles
+web/js/story/pace.js        keeps motion smooth on fast and slow computers
+web/js/openings.js          the figures that open the field guide and About pages
 web/js/atlas.js             atlas state, rendering and interaction
 web/js/map.js               globe and Equal Earth map
 web/js/worker.js            trends per tile, run on a pool of workers

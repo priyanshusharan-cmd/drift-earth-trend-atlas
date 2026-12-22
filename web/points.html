@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#eef3f5" data-auto>
+  <meta name="theme-color" content="#053061">
   <link rel="canonical" href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/points.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Drift">
@@ -58,16 +58,22 @@
   <!-- /shell:header -->
 
   <main id="main">
-    <section class="page-head wrap">
-      <h1>Eight places, four variables</h1>
-      <p class="lede">The atlas maps temperature and rain. NASA POWER adds humidity and wind for any point on Earth, so here are eight very different places, tested the same way.</p>
-    </section>
+    <div class="opening cold">
+      <div class="opening-head wrap">
+        <h1>Eight places, four variables</h1>
+        <p class="lede">The atlas maps temperature and rain. NASA POWER adds humidity and wind for any point on Earth, and these eight, from the Arctic to the Sahara, are tested the same way.</p>
+      </div>
+      <form class="controls wrap" id="pl-controls" aria-label="What to compare">
+        <div class="ctrl"><span class="ctrl-label" id="pl-l-var">Variable</span><div class="seg" id="pl-var" role="group" aria-labelledby="pl-l-var"></div></div>
+        <div class="ctrl"><span class="ctrl-label" id="pl-l-season">Season</span><div class="seg" id="pl-season" role="group" aria-labelledby="pl-l-season"></div></div>
+        <div class="ctrl"><span class="ctrl-label">Years</span><span class="years"><span class="pick"><select id="pl-start" name="start" aria-label="First year"></select></span><span aria-hidden="true">to</span><span class="pick"><select id="pl-end" name="end" aria-label="Last year"></select></span></span></div>
+      </form>
+      <div class="opening-figure wrap">
+        <ol class="yr" id="pl-years" aria-label="Every year at the eight places"></ol>
+        <p class="yr-read" id="pl-years-read">Reading NASA POWER records…</p>
+      </div>
+    </div>
 
-    <form class="controls wrap" id="pl-controls" aria-label="What to compare">
-      <div class="ctrl"><span class="ctrl-label" id="pl-l-var">Variable</span><div class="seg" id="pl-var" role="group" aria-labelledby="pl-l-var"></div></div>
-      <div class="ctrl"><span class="ctrl-label" id="pl-l-season">Season</span><div class="seg" id="pl-season" role="group" aria-labelledby="pl-l-season"></div></div>
-      <div class="ctrl"><span class="ctrl-label">Years</span><div class="years"><select class="pick-btn" id="pl-start" name="start" aria-label="First year"></select><span aria-hidden="true">to</span><select class="pick-btn" id="pl-end" name="end" aria-label="Last year"></select></div></div>
-    </form>
     <p class="pl-summary wrap" id="pl-summary" aria-live="polite">Loading NASA POWER records…</p>
 
     <ol class="pl-cards wrap" id="pl-cards" aria-label="The eight places"></ol>
@@ -106,7 +112,7 @@
   </main>
 
   <!-- shell:footer -->
-  <footer class="foot">
+  <footer class="foot hot">
     <div class="foot-in">
       <div>
         <p class="foot-word" translate="no">DRIFT</p>

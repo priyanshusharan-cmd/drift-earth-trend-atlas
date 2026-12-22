@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="theme-color" content="#eef3f5" data-auto>
+  <meta name="theme-color" content="#053061">
   <link rel="canonical" href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/about.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Drift">
@@ -32,6 +32,7 @@
   <!-- /shell:head -->
   <link rel="stylesheet" href="css/pages.css">
   <script type="module" src="js/site.js"></script>
+  <script type="module" src="js/openings.js"></script>
 </head>
 <body>
   <!-- shell:header -->
@@ -54,11 +55,21 @@
   <!-- /shell:header -->
 
   <main id="main">
-    <section class="page-head wrap">
-      <h1>What is changing, where, how much, and is it real?</h1>
-      <div>
-        <p class="lede">Drift answers those four questions for every place in NASA’s temperature and rainfall records. It began as an entry to the NASA Space Apps Challenge 2026, "Be an Earth System Trend Detective".</p>
-        <div class="btns"><a class="btn" href="atlas.html">Open the atlas</a><a class="btn quiet" href="slides.html">See the slides</a></div>
+    <section class="opening cold">
+      <div class="opening-head wrap">
+        <h1>Four questions for every place on Earth</h1>
+        <div>
+          <p class="lede">Drift answers them from NASA’s temperature and rainfall records. It began as an entry to the NASA Space Apps Challenge 2026, for the challenge “Be an Earth System Trend Detective”.</p>
+          <div class="btns"><a class="btn" href="atlas.html">Open the atlas</a><a class="btn quiet" href="slides.html">See the slides</a></div>
+        </div>
+      </div>
+      <div class="opening-figure wrap">
+        <ul class="asks" id="asks">
+          <li data-ask="what" style="--i:0"><a href="atlas.html"><canvas aria-hidden="true"></canvas><h2>What is changing?</h2><p>The global average, year by year since 1900.</p></a></li>
+          <li data-ask="where" style="--i:1"><a href="atlas.html#map-section"><canvas aria-hidden="true"></canvas><h2>Where?</h2><p>Each tile coloured by how fast it warms or cools.</p></a></li>
+          <li data-ask="much" style="--i:2"><a href="atlas.html#patterns"><canvas aria-hidden="true"></canvas><h2>How much?</h2><p>The average rate for each band of latitude.</p></a></li>
+          <li data-ask="real" style="--i:3"><a href="atlas.html#method"><canvas aria-hidden="true"></canvas><h2>Is it real?</h2><p>Only the changes that pass the test keep their colour.</p></a></li>
+        </ul>
       </div>
     </section>
 
@@ -95,7 +106,6 @@
         <li><h3>Maps and code</h3><p>Coastlines and borders from Natural Earth through world-atlas (public domain). D3 and TopoJSON (ISC). ColorBrewer palettes. City coordinates are listed by hand in the source.</p></li>
         <li><h3>Typefaces</h3><p>Climate Crisis, by Daniel Coull and Eino Korkala for Helsingin Sanomat, whose letters melt with the Arctic sea ice record. Special Gothic, by Alistair McCready. Both are open source under the SIL Open Font License.</p></li>
       </ul>
-      <p class="fine" style="margin-top:20px">Drift is an independent project and is not endorsed by NASA.</p>
     </section>
 
     <section class="block wrap" aria-labelledby="ab-who">
@@ -109,7 +119,7 @@
   </main>
 
   <!-- shell:footer -->
-  <footer class="foot">
+  <footer class="foot hot">
     <div class="foot-in">
       <div>
         <p class="foot-word" translate="no">DRIFT</p>

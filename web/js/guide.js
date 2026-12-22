@@ -96,7 +96,7 @@ const FIGS = {
     vals.forEach((a, i) => vals.slice(i + 1).forEach((b) => (b > a ? up++ : b < a ? down++ : 0)));
     const full = W - 70, row = (label, n, y, cls, i) => `${text(0, y, `${label}`, 'class="gd-name"')}<rect class="gd-wide ${cls}" style="--i:${i}" x="0" y="${y + 12}" width="${(n / (up + down)) * full}" height="46"/>${text((n / (up + down)) * full + 10, y + 41, n, 'class="gd-num"')}`;
     return { svg: row("Later year is warmer", up, 34, "gd-hot", 0) + row("Later year is cooler", down, 146, "gd-cold", 14),
-      note: `Of the ${(vals.length * (vals.length - 1)) / 2} pairs of years from 1981 to 2025, ${up} rise and ${down} fall. That is no coin toss.` };
+      note: `Of the ${(vals.length * (vals.length - 1)) / 2} pairs of years from 1981 to 2025, ${up} rise and ${down} fall. Chance alone would split them about evenly.` };
   },
   pval(D, W, state) {
     const z = state.z ?? 1.96, p = 2 * (1 - normalCdf(z)), x = lin(-4, 4, 8, W - 8), y = lin(0, 0.42, H - M.b, M.t), pdf = (v) => Math.exp((-v * v) / 2) / Math.sqrt(2 * Math.PI);
