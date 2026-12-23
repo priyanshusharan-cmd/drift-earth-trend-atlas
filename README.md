@@ -1,10 +1,12 @@
-# Drift
+<div align="center">
 
-[![Drift: where is Earth changing, and how fast?](web/assets/share.jpg)](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/)
+<a href="https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/"><img src="docs/assets/hero.svg" alt="Drift: where is Earth changing, and how fast? One stripe for every year since 1900, from NASA's global temperature record" width="100%"/></a>
+
+</div>
 
 **Drift shows what is changing on Earth, where, how fast, and whether the change is real.** It tests every place in NASA's temperature and rainfall records, live in your browser.
 
-[**Open Drift**](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/) · [Atlas](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/atlas.html) · [Point lab](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/points.html) · [Field guide](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/learn.html) · [Slides](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/slides.html)
+[**Open Drift**](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/) · [Atlas](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/atlas.html) · [Point lab](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/points.html) · [Field guide](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/learn.html) · [Slides](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/slides.html) · [User manual](docs/USER_MANUAL.md)
 
 It began as an entry to the [NASA Space Apps Challenge 2026](https://www.spaceappschallenge.org/2026/) challenge "Be an Earth System Trend Detective".
 
@@ -57,6 +59,10 @@ The [Point lab](https://priyanshusharan-cmd.github.io/drift-earth-trend-atlas/po
 There is no server, account, cookie, tracker or third-party request, and no build step: the site is plain HTML, CSS and JavaScript modules.
 
 ## The statistics
+
+<img src="docs/assets/method.svg" alt="Of 16,200 map tiles, 15,919 have enough years to test and 13,273 hold up. 80% of the planet is warming." width="100%"/>
+
+<sub>Surface temperature, whole year, 1981 to 2025. Percentages are of the planet's area.</sub>
 
 | Step | Method | Why | Reference |
 |---|---|---|---|
@@ -134,3 +140,5 @@ docs/design.md              why the site looks and moves the way it does
 **Use of AI:** AI coding assistants helped write parts of the code and documentation. All scientific values come from NASA data, and the statistics are checked against independent reference libraries in the test suite.
 
 **Built by** [Priyanshu Sharan](https://github.com/priyanshusharan-cmd), BMS College of Engineering, Bengaluru. Code is under the [MIT License](LICENSE). Drift is not endorsed by NASA.
+
+**More:** [User manual](docs/USER_MANUAL.md) · [Privacy](docs/PRIVACY_POLICY.md) · [Terms](docs/TERMS_AND_CONDITIONS.md)
